@@ -197,11 +197,12 @@ $("chon-ch").onchange = () => { chuCH = $("chon-ch").value; };
 async function napLichSu() {
   const ds = await goi("/api/lich_su").catch(() => []);
   $("cu").hidden = false;
+  const NGAY = / - (\d\d-\d\d \d\dh\d\d)$/;      // ngày giờ ở cuối tên bài, chuyển xuống dòng nhỏ
   $("lich-su").replaceChildren(...(ds.length ? ds.slice(0, 30).map(x => h("li", {}, h("button", {
     ariaCurrent: String(bai?.ma === x.ma), onclick: lam(async () => {
       const v = await goi("/api/viec/" + x.ma); ngung(); chu.value = v.loai === "doc" ? v.chu : chu.value; dem(); hienBai(v); napLichSu(); if (dang(v)) theoDoi(v.ma);
     })
-  }, x.ten, h("small", { textContent: { xong: (x.loai === "video" ? "Video, " : "") + phut(x.dai || 0), loi: "Bị lỗi", dung: "Đọc dở" }[x.trang_thai] || "Đang đọc" })))) : [h("li", { className: "nhat", textContent: "Các bài bạn đọc sẽ nằm ở đây." })]));
+  }, x.ten.replace(NGAY, ""), h("small", { textContent: (x.ten.match(NGAY)?.[1].concat(", ") || "") + ({ xong: (x.loai === "video" ? "Video, " : "") + phut(x.dai || 0), loi: "Bị lỗi", dung: "Đọc dở" }[x.trang_thai] || "Đang đọc") })))) : [h("li", { className: "nhat", textContent: "Các bài bạn đọc sẽ nằm ở đây." })]));
 }
 
 // ---------- Giọng ----------
@@ -260,7 +261,7 @@ function theGiong(g) {
     const c = chep[g.ten];
     const o = h("div", { className: "tha" }, h("p", { textContent: c || "Kéo video, file âm thanh hoặc cả thư mục vào đây. Loại nào cũng nhận. Chỉ dùng file có MỘT người nói, không nhạc nền." }),
       h("button", { textContent: "Chọn file", disabled: !!c, onclick: () => { $("f-video").onchange = () => { themVideo(g.ten, [...$("f-video").files]); $("f-video").value = ""; }; $("f-video").click(); } }));
-    o.style.margin = "14px 0 0"; o.ondragover = e => { e.preventDefault(); o.classList.add("keo"); }; o.ondragleave = () => o.classList.remove("keo");
+    o.ondragover = e => { e.preventDefault(); o.classList.add("keo"); }; o.ondragleave = () => o.classList.remove("keo");
     o.ondrop = e => { e.preventDefault(); o.classList.remove("keo"); if (!c) layFile(e.dataTransfer).then(ds => themVideo(g.ten, ds, true)); };
     the.append(o);
     if (g.video.length) the.append(h("details", { open: moDs[g.ten] ?? g.video.length < 6, ontoggle: e => { moDs[g.ten] = e.target.open; } }, h("summary", { textContent: `${g.video.length} file đã nhận` }),

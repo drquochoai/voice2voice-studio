@@ -8,7 +8,7 @@
 </head>
 <body>
 <header>
-  <div class="hieu"><img src="logo.svg" alt="" width="34" height="34"><b>Voice2Voice<small>STUDIO</small></b></div>
+  <div class="hieu"><img src="logo.svg" alt="" width="24" height="24"><b>Voice2Voice<small>STUDIO</small></b></div>
   <nav role="tablist" aria-label="Các mục">
     <button role="tab" id="tab-doc" aria-controls="doc" aria-selected="true">Đọc</button>
     <button role="tab" id="tab-phude" aria-controls="phude" aria-selected="false">Phụ đề</button>
@@ -40,7 +40,7 @@
   </section>
   <section id="ket-qua" hidden>
     <div class="dau"><h2 id="kq-ten"></h2><span id="kq-tt" role="status"></span>
-      <button id="kq-dung" hidden>Dừng</button><label id="o-kq-ch" hidden>Cấu hình <select id="kq-ch"></select></label><button id="kq-mo" hidden>Mở thư mục chứa file</button></div>
+      <button id="kq-dung" hidden>Dừng</button><label id="o-kq-ch" hidden>Cấu hình <select id="kq-ch"></select></label><button id="kq-mo" hidden>Mở thư mục</button></div>
     <progress id="kq-tien" max="1" hidden></progress>
     <div class="nhanh" hidden><button></button><span class="nhat"></span></div>
     <ol id="cau"></ol>
@@ -143,14 +143,18 @@
   </section>
   <section class="the" id="cd-tieng">
     <h3>Ngôn ngữ</h3>
-    <p class="nhat">Phần mềm làm cho tiếng Việt, mô hình tiếng Việt có sẵn. Cần thêm tiếng Trung hoặc tiếng Anh thì bạn tự tải mô hình về, phần mềm không tự tải. Các tiếng khác (Thái, Nhật...) chưa có mô hình cùng loại nên chưa dùng được.</p>
+    <p class="nhat">Tiếng Việt có sẵn, dùng ngay. Chỉ làm theo phần dưới nếu bạn cần giọng tiếng Trung hoặc tiếng Anh.</p>
     <div id="cd-khac"></div>
-    <details><summary>Cách thêm tiếng Trung, tiếng Anh</summary><ol>
-      <li>Bấm “Mở thư mục mô hình”, tạo trong đó một thư mục mới, đặt tên <b>ZipVoice</b>.</li>
-      <li>Mở <a href="https://huggingface.co/k2-fsa/ZipVoice/tree/main/zipvoice" target="_blank" rel="noopener">trang tải mô hình</a>, tải đúng 3 file: <b>model.pt</b> (khoảng 0,5 GB), <b>model.json</b>, <b>tokens.txt</b>. Bỏ cả 3 vào thư mục ZipVoice, giữ nguyên tên file.</li>
-      <li>Quay lại đây bấm “Kiểm tra lại”. Hiện “Dùng được” là xong.</li>
+    <details><summary>Thêm tiếng Trung và tiếng Anh</summary><ol>
+      <li><a class="nut" href="https://huggingface.co/k2-fsa/ZipVoice/resolve/main/zipvoice/model.pt?download=true" rel="noopener">Tải mô hình</a> Một file tên <b>model.pt</b>, khoảng 0,5 GB, nằm trong thư mục Downloads (Tải xuống). Chờ tải xong hẳn.</li>
+      <li><div class="tha" id="cd-tha">Kéo file <b>model.pt</b> vừa tải vào đây <button id="cd-chon">Chọn file</button> <span id="cd-chep" role="status"></span></div>
+        Phần mềm tự tạo thư mục, tự lấy hai file nhỏ đi kèm (cần mạng) và tự kiểm tra. Xong thì xóa file trong Downloads được.</li>
       <li>Sang mục Giọng, bấm “Tạo giọng mới” rồi chọn ngôn ngữ. File ghi âm phải nói đúng tiếng đó.</li>
-    </ol><p class="nhat">Trước khi dùng để bán hoặc quảng cáo, hãy đọc giấy phép trên trang tải: dữ liệu dạy các mô hình này chỉ cho dùng phi thương mại.</p></details>
+    </ol>
+    <p class="nhat">Muốn tự bỏ file bằng tay: bấm “Mở thư mục mô hình”, tạo một thư mục <b>đặt tên gì cũng được</b>, bỏ đủ model.pt, model.json, tokens.txt vào, rồi bấm “Kiểm tra lại”.</p>
+    <p class="nhat">Hiện chỉ nhận mô hình ZipVoice bản Trung và Anh. Các mô hình khác trên mạng, kể cả ZipVoice của tiếng khác, bỏ vào chưa chạy được.</p>
+    <p class="nhat">Mô hình này chỉ cho dùng phi thương mại. Đọc <a href="https://huggingface.co/k2-fsa/ZipVoice" target="_blank" rel="noopener">giấy phép</a> trước khi dùng để bán hoặc quảng cáo.</p></details>
+    <input type="file" id="f-mh" multiple accept=".pt,.json,.txt" hidden>
     <div class="hang"><button id="cd-kho">Mở thư mục mô hình</button><button id="cd-kiem">Kiểm tra lại</button></div>
   </section>
   <section class="the"><h3>Phần mềm</h3>

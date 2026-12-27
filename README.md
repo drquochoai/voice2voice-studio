@@ -90,7 +90,7 @@ Bấm nút trong mục **Kết nối AI**, hoặc tự thêm:
 
 ## Tiếng khác
 
-Phần mềm làm cho **tiếng Việt** và chỉ tải mô hình tiếng Việt. Muốn làm giọng **tiếng Trung hoặc tiếng Anh** thì bạn tự tải mô hình ZipVoice về, bỏ vào `MO_HINH\ZipVoice`, rồi chọn ngôn ngữ lúc tạo giọng. Các bước nằm trong mục **Cài đặt**, phần **Ngôn ngữ**. Hiện chưa có mô hình cùng loại cho tiếng Thái. Phần này mới thử ngắn, chưa được người bản ngữ nghe đánh giá. Đọc kỹ giấy phép của mô hình bạn tải: ZipVoice học từ dữ liệu chỉ cho dùng phi thương mại.
+Phần mềm làm cho **tiếng Việt** và chỉ tải mô hình tiếng Việt. Muốn làm giọng **tiếng Trung hoặc tiếng Anh** thì vào mục **Cài đặt**, phần **Ngôn ngữ**: bấm **Tải mô hình** (một file, khoảng 0,5 GB), rồi kéo file đó vào phần mềm. Phần mềm tự tạo thư mục, tự lấy hai file nhỏ đi kèm và tự kiểm tra. Sau đó chọn ngôn ngữ lúc tạo giọng. Các mô hình khác, kể cả ZipVoice của tiếng khác, chưa dùng được. Phần này mới thử ngắn, chưa được người bản ngữ nghe đánh giá. Đọc kỹ giấy phép của mô hình bạn tải: ZipVoice học từ dữ liệu chỉ cho dùng phi thương mại.
 
 ## Bị lỗi?
 

@@ -1,7 +1,7 @@
 """Ngôn ngữ của từng giọng. Mặc định tiếng Việt, mô hình có sẵn. Tiếng khác: người dùng tự tải mô hình về MO_HINH/<tên>/, phần mềm không tự tải.
 Giọng tiếng khác có file MODEL/tieng.json {"ma": "zh", "mo_hinh": "ZipVoice"}. Không dùng torch.
 python tieng.py goc: in ra thư mục mô hình gốc và bộ tách chữ của giọng $GIONG (train.sh gọi)."""
-import json, os, re, sys, zipfile
+import json, os, re, shutil, sys, urllib.request, zipfile
 from pathlib import Path
 
 W, KHO = Path(os.environ.get("W", "/root/giong")), Path(__file__).resolve().parents[2] / "MO_HINH"
@@ -60,7 +60,7 @@ def kiem(d):
     except (OSError, ValueError, KeyError, StopIteration, zipfile.BadZipFile):
         return "File tải về bị thiếu hoặc hỏng. Hãy tải lại."
     if b"guidance_scale_embed" in muc:
-        return "Đây là bản rút gọn (distill), không tạo giọng được. Hãy lấy file trong thư mục zipvoice."
+        return "Đây là bản rút gọn (distill), không tạo giọng được. Hãy tải lại bằng nút “Tải mô hình” trong mục Cài đặt."
     if b"fm_decoder" not in muc or b"text_encoder" not in muc or not la_emilia(d):
         return "Đây không phải mô hình ZipVoice Trung/Anh nên phần mềm chưa dùng được."
     return ""
@@ -68,8 +68,37 @@ def kiem(d):
 
 def cac_mo_hinh():
     """Các mô hình người dùng đã bỏ vào MO_HINH."""
-    ds = sorted(p for p in KHO.iterdir() if p.is_dir()) if KHO.is_dir() else []
-    return [dict(ten=p.name, loi=(e := kiem(p)), tieng=[] if e else ["zh", "en"]) for p in ds]
+    ds = sorted(p for p in KHO.iterdir() if p.is_dir() and not p.name.startswith(".")) if KHO.is_dir() else []
+    ngoai = [dict(ten="model.pt", loi="File này đang nằm ngoài. Hãy tạo một thư mục, đặt tên gì cũng được, rồi chuyển các file mô hình vào đó.", tieng=[])] if (KHO / "model.pt").is_file() else []
+    return ngoai + [dict(ten=p.name, loi=(e := kiem(p)), tieng=[] if e else ["zh", "en"]) for p in ds]
+
+
+# Hai file nhỏ đi kèm (3 KB). Trình duyệt mở chúng ra xem chứ không tải về, nên phần mềm tự lấy sau khi người dùng đưa model.pt.
+TRANG = "https://huggingface.co/k2-fsa/ZipVoice/resolve/889dd609a42f0de9cf9aac335eae42677becb1b9/zipvoice/"
+NHAN = KHO / ".dang_nhan"
+
+
+def nhan_xong(cho):
+    """Kiểm các file người dùng vừa đưa vào NHAN, dùng được thì chuyển sang thư mục mới. cho(p): tên chưa ai dùng. Trả về (tên, đã có từ trước)."""
+    try:
+        if not (NHAN / "model.pt").is_file():
+            raise ValueError("Chưa thấy file model.pt.")
+        for x in CAN[1:]:
+            if not (NHAN / x).is_file():
+                try:
+                    with urllib.request.urlopen(TRANG + x, timeout=20) as r:
+                        (NHAN / x).write_bytes(r.read())
+                except OSError:
+                    raise ValueError(f"Không lấy được file {x} đi kèm. Hãy kiểm tra mạng rồi chọn lại file.") from None
+        if e := kiem(NHAN):
+            raise ValueError(e)
+        co = (NHAN / "model.pt").stat().st_size
+        for m in cac_mo_hinh():
+            if not m["loi"] and (KHO / m["ten"] / "model.pt").stat().st_size == co:
+                return m["ten"], True
+        p = cho(KHO / "Trung - Anh"); NHAN.rename(p); return p.name, False
+    finally:
+        shutil.rmtree(NHAN, ignore_errors=True)
 
 
 if __name__ == "__main__":

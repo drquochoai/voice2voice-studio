@@ -1028,6 +1028,29 @@ def dung_train():
     return {}
 
 
+@app.put("/api/mo_hinh/{file}")
+async def them_mo_hinh(file: str, rq: Request, dau: int = 0):
+    """Nhận từng file mô hình người dùng đã tải. Tên kiểu "model (1).pt" cũng nhận."""
+    ten = {".pt": "model.pt", ".json": "model.json", ".txt": "tokens.txt"}.get(Path(file).suffix.lower())
+    if not ten:
+        loi(f"{file}: không phải file mô hình.")
+    if dau:
+        shutil.rmtree(T.NHAN, ignore_errors=True)
+    T.NHAN.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(T.NHAN).free < int(rq.headers.get("content-length", 0)) + 2 ** 30:
+        loi("Ổ đĩa sắp đầy, hãy dọn bớt rồi chọn lại file.")
+    await nhan_file(rq, T.NHAN / ten); return {}
+
+
+@app.post("/api/mo_hinh")
+def xong_mo_hinh():
+    try:
+        ten, co = T.nhan_xong(chua_trung)
+    except ValueError as e:
+        loi(str(e))
+    return {"ten": ten, "co": co}
+
+
 @app.post("/api/mo")
 def mo(d: dict = Body()):
     """Mở thư mục/nhật ký bằng Windows."""

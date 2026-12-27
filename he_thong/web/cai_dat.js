@@ -19,6 +19,21 @@ function veKhac() {
 }
 $("cd-kho").onclick = lam(() => goi("/api/mo", { cai: "mo_hinh" }));
 $("cd-kiem").onclick = lam(async () => { await napCD(); bao(CD.khac.length ? (CD.khac.some(m => m.loi) ? "Có mô hình chưa dùng được, xem dòng chữ đỏ." : "Mô hình dùng được.") : `Chưa có mô hình nào trong ${CD.kho}.`); });
+const themMoHinh = lam(async ds => {
+  const hop = [".pt", ".json", ".txt"].map(d => ds.find(f => f.name.toLowerCase().endsWith(d))).filter(Boolean), o = $("cd-tha");
+  if (!hop[0]?.name.toLowerCase().endsWith(".pt")) throw new Error("Hãy chọn file model.pt bạn vừa tải.");
+  if (o.classList.contains("ban")) return;
+  o.classList.add("ban"); $("cd-chon").disabled = true;
+  try {
+    for (const [i, f] of hop.entries()) await gui(`/api/mo_hinh/${encodeURIComponent(f.name)}${i ? "" : "?dau=1"}`, f, t => { $("cd-chep").textContent = `Đang chép ${f.name}: ${Math.round(t * 100)}%`; });
+    $("cd-chep").textContent = "Đang kiểm tra..."; const r = await goi("/api/mo_hinh", {}); await napCD();
+    bao(r.co ? "Mô hình này có sẵn rồi, dùng được ngay." : "Đã thêm mô hình. Sang mục Giọng, bấm “Tạo giọng mới” để dùng.");
+  } finally { o.classList.remove("ban"); $("cd-chon").disabled = false; $("cd-chep").textContent = ""; }
+});
+$("cd-chon").onclick = () => $("f-mh").click();
+$("f-mh").onchange = () => { const ds = [...$("f-mh").files]; $("f-mh").value = ""; if (ds.length) themMoHinh(ds); };
+$("cd-tha").ondragover = e => { e.preventDefault(); $("cd-tha").classList.add("keo"); }; $("cd-tha").ondragleave = () => $("cd-tha").classList.remove("keo");
+$("cd-tha").ondrop = async e => { e.preventDefault(); $("cd-tha").classList.remove("keo"); themMoHinh(await layFile(e.dataTransfer)); };
 let trongCu = 0;
 async function xemTrong() {
   if (Date.now() - trongCu < 10000) return; trongCu = Date.now(); const b = await goi("/api/bo_nho"); if (!b.ram_tong) { $("cd-trong").textContent = "Không xem được trên máy này"; return; }

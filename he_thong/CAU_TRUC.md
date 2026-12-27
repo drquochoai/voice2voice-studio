@@ -54,7 +54,7 @@ Thứ tự: model đọc ở tốc độ tự nhiên -> co giãn tốc độ -> 
 - MCP: tham số `preset` của `create_speech`, `dub_video`; `list_voices` trả về tên các cấu hình. Xuất giọng thì cấu hình đi kèm.
 
 ## Ngôn ngữ
-Không có `MODEL/tieng.json` là tiếng Việt, mô hình ở `/root/giong/model_goc`. Tiếng khác: `{"ma": "zh", "mo_hinh": "ZipVoice"}`, mô hình ở `MO_HINH/<mo_hinh>` (`model.pt`, `model.json`, `tokens.txt`). Chỉ nhận mô hình cùng họ ZipVoice, không nhận bản distill.
+Không có `MODEL/tieng.json` là tiếng Việt, mô hình ở `/root/giong/model_goc`. Tiếng khác: `{"ma": "zh", "mo_hinh": "ZipVoice"}`, mô hình ở `MO_HINH/<mo_hinh>` (`model.pt`, `model.json`, `tokens.txt`). Chỉ nhận mô hình cùng họ ZipVoice, không nhận bản distill. Tên thư mục đặt gì cũng được. Người dùng đưa file qua mục Cài đặt: `PUT /api/mo_hinh/<file>` chép vào `MO_HINH/.dang_nhan`, `POST /api/mo_hinh` lấy hai file nhỏ nếu thiếu, kiểm rồi chuyển sang `MO_HINH/Trung - Anh`.
 Bộ tách chữ nhận ra từ `tokens.txt` (`tieng.la_emilia`): bản Trung/Anh dùng `EmiliaTokenizer`, train phải qua `prepare_tokens`. Câu mẫu phải cùng ngôn ngữ với bài đọc: câu mẫu tiếng Anh đọc chữ Trung thì quá nhanh và mất chữ.
 
 ## Phụ đề
