@@ -6,22 +6,28 @@ SUA_LOI.bat                tự kiểm tra, cài bù phần thiếu, ghi BAO_LOI
 DANG_GITHUB.bat            đăng lên GitHub, tự tăng VERSION (dang_github.ps1)
 DOC_PHU_DE.bat             đọc phụ đề hàng loạt bằng lệnh hoặc kéo thả (gọi he_thong/cua_so/doc_phu_de.ps1)
 KET_QUA/<giọng>/           VAN_BAN/<bài>/ (mp3, wav, srt), PHU_DE/<lô>/ (mp3, srt khớp giọng, WAV/)
+MO_HINH/<tên>/             mô hình tiếng khác do người dùng tự tải (không đăng lên GitHub, không tự tải)
 CAC_GIONG/<tên>/           mỗi giọng một thư mục, chép cả thư mục sang máy khác là làm tiếp được
   VIDEO/                   video và file âm thanh để train
-  MODEL/                   giọng: mau.wav + mau.txt (câu mẫu), <mốc>/ (model), chon.txt (mốc đang dùng)
+  MODEL/                   giọng: mau.wav + mau.txt (câu mẫu), <mốc>/ (model), chon.txt (mốc đang dùng), tieng.json (chỉ có ở giọng không phải tiếng Việt)
   NGHE_THU/                file nghe thử của từng mốc train
   PHONG_THU/               phòng thu: cau_hinh/<tên>.json, mac_dinh.txt (cấu hình dùng khi đọc), am_mau/ (âm mẫu và câu mẫu cắt ra), tu_chinh.json
   TIEN_DO/                 phần đang làm: nghe/ train/ doc/ nhat_ky.txt tien_do_*.json, xong (dấu đã xong)
-he_thong/web/              giao diện: index.html, giao_dien.css, giao_dien.js, phu_de.js, phong_thu.js (HTML thuần, không thư viện)
-he_thong/linux/            may_chu.py (máy chủ), bo_doc.py (đọc), phong_thu.py (đo và chỉnh âm), phu_de.py (đọc mọi loại file phụ đề), am_mau.py (lưu trữ và lệnh gọi của phòng thu), mcp_giong.py (MCP), viec.sh (điều phối cài/train),
+he_thong/web/              giao diện: index.html, giao_dien.css, giao_dien.js, phu_de.js, phong_thu.js, cai_dat.js (HTML thuần, không thư viện)
+he_thong/linux/            may_chu.py (máy chủ, không nạp torch), doi_doc.py (mở, chia việc, tắt các tiến trình đọc), bo_doc.py (một tiến trình đọc), tieng.py (ngôn ngữ của giọng, kiểm tra mô hình), phong_thu.py (đo và chỉnh âm), phu_de.py (đọc mọi loại file phụ đề), am_mau.py (lưu trữ và lệnh gọi của phòng thu), mcp_giong.py (MCP), viec.sh (điều phối cài/train),
                            cai_dat.sh, nghe.py, chia.py, train.sh, luu_tung_phan.py, doc.py (file nghe thử), chay.py (bản vá)
-he_thong/cua_so/           khoi_dong.ps1 (mở phần mềm), goi_nen.ps1 + chay_nen.ps1 (train/cài chạy ẩn), doc_phu_de.ps1, giu_thuc.ps1 (không cho máy ngủ khi đang đọc), ket_noi_ai.ps1, chung.ps1
+he_thong/cua_so/           khoi_dong.ps1 (mở phần mềm), goi_nen.ps1 + chay_nen.ps1 (train/cài chạy ẩn), doc_phu_de.ps1, hoi_tat.ps1 (hỏi khi đóng cửa sổ mà còn việc), bo_nho.ps1 (đo RAM, bộ nhớ card), giu_thuc.ps1 (không cho máy ngủ khi đang đọc), ket_noi_ai.ps1, chung.ps1
 ```
 Phần mềm nặng nằm trong Ubuntu (WSL2) tại `/root/giong`, dùng chung cho mọi giọng.
 
 ## Cách chạy
 BAT -> `khoi_dong.ps1` -> máy chủ trong WSL (`127.0.0.1:17860`, chỉ máy này gọi được) -> giao diện mở bằng Edge.
-Máy chủ giữ model trong bộ nhớ nên chỉ nạp một lần; đóng cửa sổ vẫn chờ sẵn. Để 2 giờ không dùng, hoặc khi train, thì trả GPU.
+Máy chủ không có torch (khoảng 130 MB). Có bài mới mở tiến trình `bo_doc.py`; gỡ model = tắt tiến trình đó, nên bộ nhớ được trả hết. Khi train cũng tắt.
+- Gỡ sau `nghi` phút không đọc (0, 5, 15, 30, hoặc giữ đến khi đóng cửa sổ), xem lớp `Canh` trong `may_chu.py`.
+- Trang web giữ đường nối `/api/cua_so`. Đứt hết các đường nối: không có việc thì khoảng 30 giây sau máy chủ tự thoát, còn việc thì `hoi_tat.ps1` hỏi. Lệnh và MCP không cần cửa sổ, xong việc máy chủ cũng tự thoát.
+- Dừng giữa chừng: bài mang trạng thái `dung`, `/api/lam_tiep` đọc tiếp. Mất điện: bài còn `cho`/`dang_doc` tự chạy lại.
+- Nhiều bản song song (`/api/nhanh`): thử thêm từng bản, chỉ giữ nếu nhanh hơn ít nhất 15%; không thử khi chạy pin hoặc thiếu bộ nhớ. Trên Radeon 8060S, 2 bản không nhanh hơn 1 bản.
+- Thư viện nghe (faster-whisper) luôn ở tiến trình riêng.
 Giao diện và MCP là hai cách gọi cùng một máy chủ. MCP (stdio) chạy bằng `/root/giong/mcp.sh`, file này được viết lại mỗi lần máy chủ mở, tự bật máy chủ nếu chưa chạy.
 Công cụ MCP: `list_voices`, `create_speech`, `dub_video`, `read_subtitles`, `subtitle_status`, `check_job`, `redo_sentence`.
 Mọi âm thanh trong giao diện đi qua một thẻ `<audio>` ở thanh dưới cùng: gọi `phatLe` hoặc `nutNghe`, đừng tạo `Audio` riêng.
@@ -46,6 +52,10 @@ Thứ tự: model đọc ở tốc độ tự nhiên -> co giãn tốc độ -> 
 - `khac_giong` chạy một luồng (nhiều luồng chậm hơn 8 lần).
 - Nghe thử và tự chỉnh chen vào giữa các lượt của bài đang đọc (`doc_gap`).
 - MCP: tham số `preset` của `create_speech`, `dub_video`; `list_voices` trả về tên các cấu hình. Xuất giọng thì cấu hình đi kèm.
+
+## Ngôn ngữ
+Không có `MODEL/tieng.json` là tiếng Việt, mô hình ở `/root/giong/model_goc`. Tiếng khác: `{"ma": "zh", "mo_hinh": "ZipVoice"}`, mô hình ở `MO_HINH/<mo_hinh>` (`model.pt`, `model.json`, `tokens.txt`). Chỉ nhận mô hình cùng họ ZipVoice, không nhận bản distill.
+Bộ tách chữ nhận ra từ `tokens.txt` (`tieng.la_emilia`): bản Trung/Anh dùng `EmiliaTokenizer`, train phải qua `prepare_tokens`. Câu mẫu phải cùng ngôn ngữ với bài đọc: câu mẫu tiếng Anh đọc chữ Trung thì quá nhanh và mất chữ.
 
 ## Phụ đề
 Mỗi file là một bài `loai: "phu_de"` trong `TIEN_DO/doc`. `phu_de.gom` nối các dòng của cùng một câu rồi mới đọc. `_khop_gio` đặt từng đoạn đúng giờ, dùng chung với lồng tiếng video.

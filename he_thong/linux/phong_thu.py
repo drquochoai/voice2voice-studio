@@ -210,14 +210,44 @@ def chinh(x, am):
     return np.clip(y, -1, 1)
 
 
+def _duoi_vang(am):
+    m = int((0.25 + am["vang"] / 200) * SR); r = np.random.default_rng(1).standard_normal(m) * np.exp(-6.9 * np.arange(m) / m)
+    r[: int(0.012 * SR)] = 0; r = signal.sosfilt(signal.butter(2, [250, 5000], "band", fs=SR, output="sos"), r); r /= np.sqrt((r ** 2).sum())
+    return am["vang"] / 200, r
+
+
 def ca_bai(x, am):
     """Độ vang (phòng nhỏ: đuôi nhiễu tắt dần) và tần số lấy mẫu. Trả về (mảng, tần số)."""
     if am["vang"] and len(x):
-        m = int((0.25 + am["vang"] / 200) * SR); r = np.random.default_rng(1).standard_normal(m) * np.exp(-6.9 * np.arange(m) / m)
-        r[: int(0.012 * SR)] = 0; r = signal.sosfilt(signal.butter(2, [250, 5000], "band", fs=SR, output="sos"), r); r /= np.sqrt((r ** 2).sum())
-        w = am["vang"] / 200
+        w, r = _duoi_vang(am)
         x = np.clip((x + w * signal.oaconvolve(x, r.astype("float32"))[: len(x)]) / np.sqrt(1 + w * w), -1, 1).astype("float32")
     return (_ff(x, "aresample=filter_size=64", am["tan_so"]), am["tan_so"]) if am["tan_so"] != SR else (x, SR)
+
+
+def ca_bai_file(f, am, khuc=600, dai=3600):
+    """Như ca_bai nhưng sửa thẳng file wav. Bài dài thì làm từng khúc, vì cả trăm giờ âm thanh không nằm vừa trong RAM."""
+    if not am["vang"] and am["tan_so"] == SR:
+        return
+    n = sf.info(f).frames
+    if n <= dai * SR:
+        return ghi(f, *ca_bai(sf.read(f, dtype="float32")[0], am))
+    a, b, lon = Path(f"{f}.1.tam"), Path(f"{f}.2.tam"), "RF64" if n * 2 * max(1, am["tan_so"] / SR) > 4e9 else "WAV"
+    try:
+        if am["vang"]:
+            w, r = _duoi_vang(am); du = np.zeros(len(r) - 1)
+            with sf.SoundFile(a, "w", SR, 1, "PCM_16", format=lon) as o:
+                for x in sf.blocks(f, khuc * SR, dtype="float32"):
+                    y = signal.oaconvolve(x, r.astype("float32")).astype("float64"); y[: len(du)] += du[: len(y)]
+                    o.write(np.clip((x + w * y[: len(x)]) / np.sqrt(1 + w * w), -1, 1).astype("float32")); du = y[len(x):]
+            os.replace(a, f)
+        if am["tan_so"] != SR:
+            r = subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(f), "-af", "aresample=filter_size=64", "-ar", str(am["tan_so"]), "-c:a", "pcm_s16le",
+                                "-rf64", "auto", "-f", "wav", str(b)], capture_output=True, text=True)
+            if r.returncode:
+                raise RuntimeError("Chỉnh âm bị lỗi: " + r.stderr[-300:])
+            os.replace(b, f)
+    finally:
+        a.unlink(missing_ok=True); b.unlink(missing_ok=True)
 
 
 def ghi(f, x, sr=SR):

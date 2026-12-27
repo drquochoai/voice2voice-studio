@@ -10,10 +10,15 @@ import numpy as np, soundfile as sf
 from fastapi import Body, Request
 from fastapi.responses import FileResponse
 import phong_thu as P
+import tieng as T
 
 SR, GOC_TEN, TRAIN_MA = P.SR, "Bản gốc", "luctrain"
 MA = re.compile(r"[a-z0-9]{1,20}")
-CHU_THU = "Xin chào các bạn. Hôm nay chúng ta cùng tìm hiểu một chủ đề rất thú vị. Các bạn có sẵn sàng chưa?"
+
+
+def chu_thu(g):
+    t = T.cua(g)[0]
+    return "Xin chào các bạn. Hôm nay chúng ta cùng tìm hiểu một chủ đề rất thú vị. Các bạn có sẵn sàng chưa?" if t == "vi" else T.CAC_TIENG[t][2]
 
 
 def gom(tu):
@@ -23,7 +28,7 @@ def gom(tu):
         if cur and (w[0] - cur[-1][1] > 0.7 or w[1] - cur[0][0] > 10):
             ra.append(cur); cur = []
         cur.append(w)
-        if w[2].strip()[-1:] in ".?!" and w[1] - cur[0][0] >= 3:
+        if w[2].strip()[-1:] in ".?!。？！" and w[1] - cur[0][0] >= 3:
             ra.append(cur); cur = []
     ra += [cur] if cur else []
     return [dict(a=max(0, g[0][0] - 0.08), b=g[-1][1] + 0.12, chu=" ".join("".join(w[2] for w in g).split())) for g in ra if g[-1][1] - g[0][0] >= 1.2]
@@ -83,7 +88,7 @@ class PhongThu:
                 mau.append({**{k: d.get(k) for k in ("ten", "trang_thai", "loi", "dai", "do", "ung_vien", "luc")}, "ma": f.stem, "chu": " ".join(x["chu"] for x in d.get("doan") or [])})
         tc = self.H.doc_json(self._pt(g, "tu_chinh.json"))
         return dict(cau_hinh={t: self.lay(g, t)[1] for t in self.ten_cau_hinh(g)}, mac_dinh=self._mac_dinh(g), goc=P.GOC, khoang=P.KHOANG, eq=P.EQ, dai=P.DAI,
-                    mau=sorted(mau, key=lambda d: (d["ma"] != TRAIN_MA, -(d["luc"] or 0))), tu_chinh=tc, chu_thu=CHU_THU, moc=self.H.cac_moc(g))
+                    mau=sorted(mau, key=lambda d: (d["ma"] != TRAIN_MA, -(d["luc"] or 0))), tu_chinh=tc, chu_thu=chu_thu(g), moc=self.H.cac_moc(g))
 
     def luu(self, ten: str, d: dict = Body()):
         g, t = self.H.thu_muc(ten), self._ten(d.get("ten")); f = self._pt(g, "cau_hinh", t + ".json")
@@ -130,6 +135,11 @@ class PhongThu:
                 return
             self.viec[khoa] = self.nen.submit(ham, *a)
 
+    def ban(self):
+        """Còn việc nền (nghe chép lời, tự chỉnh)?"""
+        with self.khoa:
+            return any(not v.done() for v in self.viec.values())
+
     def lam_do(self):
         """Việc còn dở lúc mất điện."""
         for g in self.H.CAC.glob("*"):
@@ -141,8 +151,8 @@ class PhongThu:
 
     def _cat_mau(self, g, ma, x, doan):
         """Chọn tối đa 3 đoạn tiêu biểu nhất làm câu mẫu cho model."""
-        k = self._pt(g, "am_mau"); do = [P.do(x[int(d["a"] * SR): int(d["b"] * SR)], len(d["chu"].split())) for d in doan]
-        ok = [i for i, d in enumerate(doan) if 3 <= d["b"] - d["a"] <= 10.5 and len(d["chu"].split()) >= 5] or [int(np.argmax([d["b"] - d["a"] for d in doan]))]
+        k = self._pt(g, "am_mau"); do = [P.do(x[int(d["a"] * SR): int(d["b"] * SR)], T.so_tu(d["chu"])) for d in doan]
+        ok = [i for i, d in enumerate(doan) if 3 <= d["b"] - d["a"] <= 10.5 and T.so_tu(d["chu"]) >= 5] or [int(np.argmax([d["b"] - d["a"] for d in doan]))]
         ok = [i for i in ok if P.gon_loi(doan[i]["chu"])] or ok
         thu, _ = P.dien_hinh([do[i] for i in ok]) if len(ok) > 2 else (range(len(ok)), 0)
         ra = []
@@ -162,13 +172,13 @@ class PhongThu:
     def _doc_train(self, g):
         t = g / "TIEN_DO/nghe/cau.tsv"
         ds = [l.split("\t") for l in t.read_text(encoding="utf-8").splitlines() if l.count("\t") == 1] if t.exists() else []
-        ds = [(u, c) for u, c in ds if re.fullmatch(r"\w+", u) and len(c.split()) >= 8 and P.gon_loi(c)]
+        ds = [(u, c) for u, c in ds if re.fullmatch(r"\w+", u) and T.so_tu(c) >= 8 and P.gon_loi(c)]
         ds = ds[:: max(1, len(ds) // 240)]
 
         def mo(uc):
             f = g / f"TIEN_DO/nghe/clips/{uc[0]}.wav"
             x = sf.read(f, dtype="float32")[0] if f.exists() else np.zeros(0, "float32")
-            return (x, uc[1], P.do(x, len(uc[1].split()))) if 3 * SR <= len(x) <= 10 * SR else None
+            return (x, uc[1], P.do(x, T.so_tu(uc[1]))) if 3 * SR <= len(x) <= 10 * SR else None
         ds = [d for d in P.NHIEU.map(mo, ds) if d]
         if len(ds) < 6:         # giọng nhận từ người khác không kèm bản thu gốc
             x = sf.read(g / "MODEL/mau.wav", dtype="float32")[0]
@@ -188,13 +198,13 @@ class PhongThu:
             else:
                 x = sf.read(w, dtype="float32")[0]
                 # chạy riêng một tiến trình: thư viện nghe và thư viện GPU nằm chung một tiến trình thì làm sập máy chủ
-                r = subprocess.run([sys.executable, "-W", "ignore", __file__, str(w)], capture_output=True, timeout=900)
+                r = subprocess.run([sys.executable, "-W", "ignore", __file__, str(w), T.cua(g)[0]], capture_output=True, timeout=900)
                 if r.returncode:
                     raise RuntimeError("Phần chép lời bị lỗi, hãy gửi lại âm mẫu. " + r.stderr.decode("utf-8", "ignore").strip()[-200:])
                 doan = gom(json.loads(r.stdout))
                 if not doan:
                     raise RuntimeError("Không nghe ra lời nói trong đoạn này. Hãy thu lại gần micro hơn.")
-            do = P.do(np.concatenate([x[int(p["a"] * SR): int(p["b"] * SR)] for p in doan]), sum(len(p["chu"].split()) for p in doan))
+            do = P.do(np.concatenate([x[int(p["a"] * SR): int(p["b"] * SR)] for p in doan]), sum(T.so_tu(p["chu"]) for p in doan))
             d.update(doan=doan, dai=round(len(x) / SR, 1), ung_vien=self._cat_mau(g, ma, x, doan) if ma != TRAIN_MA or giua is None else self._cat_mau_train(g, x, doan), do=do, trang_thai="xong")
         except Exception as e:
             d.update(trang_thai="loi", loi=str(e))
@@ -275,8 +285,10 @@ class PhongThu:
     def thu(self, ten: str, d: dict = Body()):
         """Đọc thử một đoạn ngắn bằng cấu hình đang chỉnh. Trả về bản chưa chỉnh âm, bản đã chỉnh, thông số đo được và độ lệch so với âm mẫu."""
         g = self.H.thu_muc(ten); ch = P.chuan(d.get("cau_hinh")); self.H.noi_model(g, ch["model"]["moc"])
-        import bo_doc as B
-        cau = B.tach_cau(str(d.get("chu") or CHU_THU)[:600])
+        try:
+            cau = self.MAY.goi_gap(lambda: self.MAY.doi.tach([str(d.get("chu") or chu_thu(g))[:600]], T.cua(g)[0])[0])
+        except RuntimeError as e:
+            self.H.loi(str(e), 409)
         if not cau:
             self.H.loi("Hãy nhập câu để nghe thử.")
         try:
@@ -291,7 +303,7 @@ class PhongThu:
                 f.unlink(missing_ok=True)
         a, b, ma = self._noi(tho, nghi), self._noi(sau, nghi), uuid.uuid4().hex[:12]
         P.ghi(k / f"{ma}t.wav", a); P.ghi(k / f"{ma}s.wav", *P.ca_bai(b, ch["am"]))
-        so = sum(len(c[1].split()) for c in cau); do = P.do(np.concatenate([sf.read(f, dtype="float32")[0] for f in sau]), so)
+        so = sum(T.so_tu(c[1]) for c in cau); do = P.do(np.concatenate([sf.read(f, dtype="float32")[0] for f in sau]), so)
         mau = self._mau(g, d["mau"])[1].get("do") if d.get("mau") else None
         return dict(tho=ma + "t", sau=ma + "s", do=do, lech=P.lech(do, mau) if mau else None)
 
@@ -330,16 +342,13 @@ class PhongThu:
                 raise Dung
             d.update(xong=xong, chu=chu, **k); self.H.ghi_json(f, d)
         try:
-            while self.MAY.trang_thai == "dang_mo":
-                time.sleep(1)
-            import bo_doc as B
             _, m = self._mau(g, d["mau"]); x = sf.read(self._pt(g, "am_mau", d["mau"] + ".wav"), dtype="float32")[0]
-            ch = P.chuan(d["cau_hinh"]); so_tu = lambda ds: sum(len(p["chu"].split()) for p in ds)
+            ch = P.chuan(d["cau_hinh"]); so_tu = lambda ds: sum(T.so_tu(p["chu"]) for p in ds)
             cm = {u["chu"] for u in m["ung_vien"]}
             # so bằng những đoạn KHÔNG dùng làm câu mẫu; âm mẫu ngắn quá thì đành dùng lại
-            doan = [p for p in m["doan"] if p["chu"] not in cm and len(p["chu"].split()) >= 4][:12]
+            doan = [p for p in m["doan"] if p["chu"] not in cm and T.so_tu(p["chu"]) >= 4][:12]
             doan = doan if so_tu(doan) >= 12 else m["doan"][:12]
-            that = [x[int(p["a"] * SR): int(p["b"] * SR)] for p in doan]; loi = [B.add_punctuation(B.normalize_vietnamese_text(p["chu"])) for p in doan]
+            that = [x[int(p["a"] * SR): int(p["b"] * SR)] for p in doan]; loi = self.MAY.goi_gap(lambda: self.MAY.doi.chuan([p["chu"] for p in doan], T.cua(g)[0]))
             dich = P.do(np.concatenate(that), so_tu(doan))
 
             def doc(model):
@@ -387,4 +396,4 @@ def P_chinh(ds, am):
 if __name__ == "__main__":      # python am_mau.py <file wav>: chép lời, in ra [(bắt đầu, kết thúc, chữ)]
     from faster_whisper import WhisperModel
     m = WhisperModel("large-v3", device="cpu", compute_type="int8", cpu_threads=12)
-    print(json.dumps([(t.start, t.end, t.word) for s in m.transcribe(sys.argv[1], language="vi", word_timestamps=True, vad_filter=True)[0] for t in s.words or []]))
+    print(json.dumps([(t.start, t.end, t.word) for s in m.transcribe(sys.argv[1], language=(sys.argv[2:] or ["vi"])[0], word_timestamps=True, vad_filter=True)[0] for t in s.words or []]))

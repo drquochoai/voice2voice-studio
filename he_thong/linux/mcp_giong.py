@@ -87,11 +87,11 @@ def list_voices() -> dict:
     """List the available cloned voices, their sound presets, and the defaults."""
     s = bao_dam()
     return dict(default=s["mac_dinh"], busy_training=s["train"] or None,
-                voices=[dict(name=g["ten"], ready=g["san_sang"], trained=g["da_train"], presets=["Bản gốc", *g["cau_hinh"]], default_preset=g["ch_mac_dinh"]) for g in s["giong"]])
+                voices=[dict(name=g["ten"], ready=g["san_sang"], trained=g["da_train"], language=g.get("tieng") or "Tiếng Việt", presets=["Bản gốc", *g["cau_hinh"]], default_preset=g["ch_mac_dinh"]) for g in s["giong"]])
 
 
 @mcp.tool()
-def create_speech(text: Annotated[str, Field(description="Vietnamese text. A new line gives a longer pause. Numbers and dates are read out automatically.")],
+def create_speech(text: Annotated[str, Field(description="Text in the language of the voice (Vietnamese unless list_voices says otherwise). A new line gives a longer pause. Numbers and dates are read out automatically.")],
                   voice: Voice = None, preset: Preset = None, speed: Speed = 1.0,
                   output_dir: Annotated[Optional[str], Field(description="Absolute Windows folder for the files, e.g. the video project folder. Omit to use the voice's results folder.")] = None,
                   file_name: Annotated[Optional[str], Field(description="File name without extension. Existing files are never overwritten.")] = None) -> dict:

@@ -34,14 +34,15 @@ const themPD = lam(async ds => {
 const dangPD = x => x.trang_thai === "cho" || x.trang_thai === "dang_doc";
 function dongPD(x) {
   const d = x.trang_thai === "dang_doc", nut = (t, f) => h("button", { textContent: t, ariaLabel: `${t} ${x.ten}`, onclick: lam(f) });
-  const chu = { cho: `Đang chờ, ${x.n || "?"} câu`, dang_doc: `Đang đọc ${x.xong || 0}/${x.n || "?"} câu`, dung: "Đã dừng", loi: x.loi, xong: `${phut(x.dai || 0)}, ${x.n} câu${x.luu_y ? `, ${x.luu_y} chỗ trễ hơn phụ đề` : ""}` }[x.trang_thai];
+  const chu = { cho: (x.chuan_bi != null ? `Đang chuẩn bị chữ${x.chuan_bi ? ` ${x.chuan_bi}` : ""}` : "Đang chờ") + (x.n ? `, ${x.n} câu` : ""), dang_doc: x.ghep ? "Đang ghép thành file..." : `Đang đọc ${x.xong || 0}/${x.n || "?"} câu`, dung: "Đã dừng", loi: x.loi, xong: `${phut(x.dai || 0)}, ${x.n} câu${x.luu_y ? `, ${x.luu_y} chỗ trễ hơn phụ đề` : ""}` }[x.trang_thai];
   return h("div", { className: "dong-pd" }, h("div", { className: "ten" }, x.ten, h("small", { className: x.trang_thai === "loi" ? "loi" : "", textContent: chu })),
     d ? h("progress", { max: 1, value: x.n ? (x.xong || 0) / x.n : 0 }) : null,
     x.trang_thai === "xong" ? nutNghe("pd " + x.ma, x.ten, `/api/viec/${x.ma}/file/mp3?v=${x.luc}`) : null,
     x.trang_thai === "xong" ? nut("Xem từng câu", async () => { const v = await goi("/api/viec/" + x.ma); ngung(); sang("doc"); hienBai(v); }) : null,
     x.trang_thai === "xong" ? nut("Mở thư mục", () => goi("/api/mo", { cai: "bai", ma: x.ma })) : null,
     dangPD(x) ? nut("Dừng", async () => { await goi(`/api/viec/${x.ma}/dung`, {}); await napPD(); }) : null,
-    ["dung", "loi"].includes(x.trang_thai) ? nut("Đọc tiếp", async () => { await goi(`/api/viec/${x.ma}/doc_lai`, {}); await napPD(); }) : null);
+    ["dung", "loi"].includes(x.trang_thai) ? nut("Đọc tiếp", async () => { await goi(`/api/viec/${x.ma}/doc_lai`, {}); await napPD(); }) : null,
+    ["dung", "loi"].includes(x.trang_thai) ? nut("Bỏ", async () => { if (await hoi(`Bỏ “${x.ten}” khỏi danh sách? Phần đã đọc của file này sẽ mất, muốn đọc thì phải làm lại từ đầu.`, false, "Bỏ file này")) { await goi(`/api/viec/${x.ma}/bo`, {}); await napPD(); } }) : null);
 }
 let vePDcu = "";
 function vePD() {

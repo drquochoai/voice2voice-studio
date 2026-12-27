@@ -55,6 +55,14 @@ Phần mềm được làm và thử trên máy AMD Radeon 8060S. Máy dùng car
 
 Mọi âm thanh đều bật, tắt ở thanh dưới cùng. Kết quả nằm trong `KET_QUA\<tên giọng>`, mỗi bài một thư mục.
 
+### Không chiếm máy của bạn
+
+- Mở phần mềm lên **chưa nạp gì**. Bấm Đọc mới nạp mô hình, đọc xong 5 phút thì tự gỡ (đổi được trong **Cài đặt**: gỡ ngay, 5, 15, 30 phút, hoặc giữ đến khi đóng cửa sổ).
+- Cần bộ nhớ gấp: bấm **Giải phóng mô hình ngay**.
+- Đóng cửa sổ khi không có việc: khoảng 30 giây sau mọi thứ tự tắt. Đang đọc dở thì máy hỏi **Chạy cho xong rồi tắt** hay **Dừng và tắt ngay, lần sau tiếp tục**.
+- Phụ đề dài cả trăm giờ cũng được: máy cất từng phần đã đọc. Ngắt vì lý do gì thì lần sau cũng đọc tiếp từ chỗ dở, không đọc lại từ đầu.
+- Mỗi lần chỉ chạy một mô hình. Việc dài trên 10 phút có nút **Thử chạy nhanh hơn**: máy thử chạy nhiều bản cùng lúc, chỉ giữ nếu thật sự nhanh hơn, xong việc thì trả hết bộ nhớ.
+
 Hướng dẫn đầy đủ: mở file **`HUONG_DAN.html`** trong thư mục phần mềm.
 
 ### Chạy tự động
@@ -80,6 +88,10 @@ Bấm nút trong mục **Kết nối AI**, hoặc tự thêm:
 }
 ```
 
+## Tiếng khác
+
+Phần mềm làm cho **tiếng Việt** và chỉ tải mô hình tiếng Việt. Muốn làm giọng **tiếng Trung hoặc tiếng Anh** thì bạn tự tải mô hình ZipVoice về, bỏ vào `MO_HINH\ZipVoice`, rồi chọn ngôn ngữ lúc tạo giọng. Các bước nằm trong mục **Cài đặt**, phần **Ngôn ngữ**. Hiện chưa có mô hình cùng loại cho tiếng Thái. Phần này mới thử ngắn, chưa được người bản ngữ nghe đánh giá. Đọc kỹ giấy phép của mô hình bạn tải: ZipVoice học từ dữ liệu chỉ cho dùng phi thương mại.
+
 ## Bị lỗi?
 
 **Bấm đúp `SUA_LOI.bat`.** Máy tự kiểm tra Windows, Ubuntu, phần đã cài, rồi tự cài bù phần thiếu. Giọng và bài đã đọc không bị đụng tới.
@@ -91,14 +103,15 @@ Bấm nút trong mục **Kết nối AI**, hoặc tự thêm:
 | Báo ổ đĩa không đủ | Dọn ổ C cho trống khoảng 30 GB |
 | Đang cài thì đứt mạng | Bấm **Thử lại**. Máy tải tiếp, không tải lại từ đầu |
 | Laptop đọc chậm hẳn | Cắm sạc. Chạy pin thì card đồ họa chậm khoảng 4 lần |
-| Mất điện khi đang đọc | Mở lại phần mềm, máy đọc tiếp |
+| Mất điện khi đang đọc | Mở lại phần mềm, máy đọc tiếp từ chỗ dở |
+| Máy ì, thiếu bộ nhớ | Vào **Cài đặt**, bấm **Giải phóng mô hình ngay** |
 | Mất điện khi đang tạo giọng | Đăng nhập Windows là máy tự làm tiếp |
 
 Vẫn chưa được thì gửi file `BAO_LOI.txt` (do `SUA_LOI.bat` tạo ra) ở mục [Issues](../../issues).
 
 ## Lên bản mới
 
-Tải zip mới, giải nén rồi chép đè lên thư mục cũ. Đừng xóa `CAC_GIONG` (giọng) và `KET_QUA` (bài đã đọc). Sau đó vào **Kết nối AI**, bấm **Tắt hẳn phần mềm** rồi mở lại. Phiên bản đánh số 1, 2, 3…, số lớn hơn là mới hơn.
+Tải zip mới, giải nén rồi chép đè lên thư mục cũ. Đừng xóa `CAC_GIONG` (giọng) và `KET_QUA` (bài đã đọc). Nhớ tắt phần mềm trước khi chép (mục **Cài đặt**, nút **Tắt phần mềm**). Phiên bản đánh số 1, 2, 3…, số lớn hơn là mới hơn.
 
 ## Dùng cho đúng
 

@@ -16,8 +16,15 @@
 <p><b>Chạy tự động:</b> kéo thả file hoặc thư mục lên <code>DOC_PHU_DE.bat</code>, hoặc gõ lệnh:</p>
 <p><code>DOC_PHU_DE.bat "D:\Phu de" -Giong "Tên giọng" -Ra "D:\Am thanh"</code></p>
 <p>Chạy lại thì file đã đọc được bỏ qua. Bấm đúp <code>DOC_PHU_DE.bat</code> để xem mọi lựa chọn. Mục Phụ đề có sẵn lệnh mẫu để chép.</p>
+<h2>Bộ nhớ và tắt phần mềm (mục Cài đặt)</h2><ul>
+<li>Mở phần mềm lên chưa nạp gì. Bấm <b>Đọc</b> máy mới nạp mô hình. Đọc xong 5 phút thì tự gỡ; bạn đổi được thời gian này.</li>
+<li>Mục <b>Cài đặt</b> cho biết mô hình tốn bao nhiêu bộ nhớ và máy còn trống bao nhiêu. Cần bộ nhớ gấp thì bấm <b>Giải phóng mô hình ngay</b>.</li>
+<li>Đóng cửa sổ khi không có việc: khoảng 30 giây sau mọi thứ tự tắt.</li>
+<li>Đóng cửa sổ khi đang đọc dở, máy hỏi: <b>Chạy cho xong rồi tắt</b> hoặc <b>Dừng và tắt ngay, lần sau tiếp tục</b>. Không trả lời trong 30 giây thì máy đọc cho xong rồi tắt.</li>
+<li>Lần mở sau có dòng báo còn bài dở: bấm <b>Đọc tiếp</b>. Phần đã đọc được giữ, không làm lại.</li>
+<li>Việc dài trên 10 phút có nút <b>Thử chạy nhanh hơn</b>. Máy thử chạy vài bản cùng lúc và chỉ giữ nếu nhanh hơn thật.</li></ul>
 <h2>File nằm ở đâu</h2>
-<p><code>KET_QUA\&lt;tên giọng&gt;\VAN_BAN\&lt;tên bài&gt;</code>: mỗi bài một thư mục.<br><code>KET_QUA\&lt;tên giọng&gt;\PHU_DE\&lt;ngày giờ&gt;</code>: mỗi lần thả phụ đề một thư mục, file <code>.wav</code> để riêng trong <code>WAV</code>.</p>
+<p><code>KET_QUA\&lt;tên giọng&gt;\VAN_BAN\&lt;tên bài&gt;</code>: mỗi bài một thư mục.<br><code>KET_QUA\&lt;tên giọng&gt;\PHU_DE\&lt;ngày giờ&gt;</code>: mỗi lần thả phụ đề một thư mục, file <code>.wav</code> để riêng trong <code>WAV</code>. Phụ đề rất dài (cỡ một ngày trở lên) chỉ có <code>.mp3</code>, vì file <code>.wav</code> không chứa nổi.</p>
 <h2>Chỉnh cho giống giọng thật (mục Phòng thu)</h2><ol>
 <li>Chọn âm mẫu muốn giống: <b>Giọng gốc lúc train</b> có sẵn, hoặc bấm <b>Thu âm</b>, <b>Gửi file âm thanh</b> (tốt nhất 15-60 giây, một người nói, không nhạc).</li>
 <li>Bấm <b>Tự chỉnh cho giống</b>. Máy tự chọn câu mẫu, tốc độ, cao độ, màu âm và độ to.</li>
@@ -36,7 +43,8 @@
 <li>Nhắn cho AI, ví dụ: “Dùng voice2voice, lồng tiếng kịch bản này vào <code>D:\Video\ca-mo.mp4</code>”. Video gốc được giữ nguyên, AI tạo ra một file mới.</li></ol>
 <h2>Hỏi nhanh</h2>
 <p><b>Mất điện hoặc tắt máy giữa chừng?</b> Bài đang đọc: mở lại phần mềm là đọc tiếp. Đang tạo giọng: đăng nhập Windows là máy tự làm tiếp từ chỗ dở.</p>
-<p><b>Cần máy để làm việc khác?</b> Đang tạo giọng thì bấm <b>Tạm dừng</b>, lúc rảnh bấm <b>Chạy tiếp</b>. Muốn lấy lại bộ nhớ thì vào <b>Kết nối AI</b>, bấm <b>Tắt hẳn phần mềm</b>.</p>
+<p><b>Cần máy để làm việc khác?</b> Đang tạo giọng thì bấm <b>Tạm dừng</b>, lúc rảnh bấm <b>Chạy tiếp</b>. Muốn lấy lại bộ nhớ thì vào <b>Cài đặt</b>, bấm <b>Giải phóng mô hình ngay</b>.</p>
+<p><b>Làm giọng tiếng Trung, tiếng Anh?</b> Phần mềm chỉ có sẵn tiếng Việt. Vào <b>Cài đặt</b>, phần <b>Ngôn ngữ</b>, làm theo các bước để tự tải mô hình về. Tiếng Thái chưa có mô hình phù hợp.</p>
 <p><b>Muốn dùng file ghi âm khác?</b> Tạo một giọng mới. Giọng cũ vẫn còn.</p>
 <p><b>Sao lưu?</b> Chép hai thư mục <code>CAC_GIONG</code> và <code>KET_QUA</code> sang ổ cứng ngoài.</p>
 <p><b>Đưa cho người khác?</b> <b>Đóng gói phần mềm</b> (mục Kết nối AI) không kèm giọng. <b>Xuất ra file zip</b> (mục Giọng) là gửi cả giọng.</p>

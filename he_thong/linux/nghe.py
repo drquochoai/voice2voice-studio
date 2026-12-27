@@ -4,12 +4,14 @@ import hashlib, json, os, shutil, subprocess, sys, time
 from pathlib import Path
 import numpy as np, soundfile as sf
 import phong_thu
+import tieng as T
 from tien_do import CO_TIENG, con_lai, ghi
 
 G, N, W = Path(os.environ["GIONG"]), Path(os.environ["TD"]) / "nghe", Path(os.environ["W"])
 SR, MIN, MAX = 24000, 2.0, 12.0
 DU = float(os.environ.get("DU", 60)) * 60    # đủ 60 phút giọng sạch thì thôi nghe thêm (phần đã nghe sẵn vẫn dùng hết)
 TIN_CAY = 0.75       # bỏ câu mà máy nghe không chắc chữ
+TIENG = T.cua(G)[0]
 KHUC = float(os.environ.get("KHUC", 300))
 
 
@@ -20,7 +22,7 @@ def group(words):
         if cur and (w.start - cur[-1].end > 0.6 or w.end - cur[0].start > MAX):
             out.append(cur); cur = []
         cur.append(w)
-        if w.word.strip()[-1:] in ".?!" and w.end - cur[0].start >= 3:
+        if w.word.strip()[-1:] in ".?!。？！" and w.end - cur[0].start >= 3:
             out.append(cur); cur = []
     if cur:
         out.append(cur)
@@ -104,7 +106,7 @@ def main():
                         model = WhisperModel("large-v3", device="cpu", compute_type="int8",
                                              cpu_threads=max(4, (os.cpu_count() or 8) // 2))
                     x, _ = sf.read(w16, start=int(a * 16000), stop=int(b * 16000), dtype="float32")
-                    segs, _ = model.transcribe(x, language="vi", word_timestamps=True, vad_filter=True)
+                    segs, _ = model.transcribe(x, language=TIENG, initial_prompt="以下是普通话的句子，带标点符号。" if TIENG == "zh" else None, word_timestamps=True, vad_filter=True)
                     y, _ = sf.read(w24, start=int(a * SR), stop=int(b * SR), dtype="float32")
                     ds = []
                     for j, g in enumerate(group([w for s in segs for w in (s.words or [])])):
@@ -132,8 +134,8 @@ def main():
         raise SystemExit("Không lấy được câu nào rõ tiếng. Hãy dùng video hoặc file âm thanh chỉ có một người nói, không nhạc nền.")
     (N / "cau.tsv").write_text("".join(f"{r[0]}\t{r[1]}\n" for r in rows), encoding="utf-8")
     if not (G / "MODEL/mau.txt").exists():      # câu mẫu: câu 4-8 giây tiêu biểu nhất cho giọng này (cao độ, ngữ điệu, màu âm); model bắt chước nó mỗi lần đọc
-        chon = sorted([r for r in rows if 4 <= r[2] <= 8 and len(r[1].split()) >= 8 and phong_thu.gon_loi(r[1])] or rows, key=lambda r: -r[3])[:200]
-        do = list(phong_thu.NHIEU.map(lambda r: phong_thu.do(sf.read(N / "clips" / f"{r[0]}.wav", dtype="float32")[0], len(r[1].split())), chon))
+        chon = sorted([r for r in rows if 4 <= r[2] <= 8 and T.so_tu(r[1]) >= 8 and phong_thu.gon_loi(r[1])] or rows, key=lambda r: -r[3])[:200]
+        do = list(phong_thu.NHIEU.map(lambda r: phong_thu.do(sf.read(N / "clips" / f"{r[0]}.wav", dtype="float32")[0], T.so_tu(r[1])), chon))
         best = chon[phong_thu.dien_hinh(do)[0][0]]
         shutil.copyfile(N / "clips" / f"{best[0]}.wav", G / "MODEL/mau.wav")
         (G / "MODEL/mau.txt").write_text(best[1], encoding="utf-8")

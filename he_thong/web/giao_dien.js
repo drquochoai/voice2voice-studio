@@ -23,7 +23,7 @@ function hoi(chu, coO, nut = "Đồng ý") {
 $("hop-o").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("hop-ok").click(); } };
 
 // ---------- Chuyển mục ----------
-const MUC = ["doc", "phude", "phong", "giong", "ai"];
+const MUC = ["doc", "phude", "phong", "giong", "ai", "caidat"];
 function sang(m) { for (const x of MUC) { $(x).hidden = x !== m; $("tab-" + x).setAttribute("aria-selected", x === m); $("tab-" + x).tabIndex = x === m ? 0 : -1; } document.dispatchEvent(new CustomEvent("sang", { detail: m })); }
 MUC.forEach((m, i) => {
   $("tab-" + m).onclick = () => sang(m);
@@ -35,7 +35,7 @@ const chu = $("chu");
 chu.value = localStorage.chu || "";
 function dem() {
   const n = chu.value.trim().length; localStorage.chu = chu.value;
-  $("dem").textContent = n ? `${n.toLocaleString("vi")} ký tự, khoảng ${phut(n / 23)}` : "";
+  $("dem").textContent = n ? `${n.toLocaleString("vi")} ký tự, khoảng ${phut(n / (TT?.giong.find(x => x.ten === $("chon-giong").value)?.chu_giay || 23))}` : "";
   nutDoc();
 }
 function nutDoc() {
@@ -46,7 +46,7 @@ chu.oninput = dem;
 chu.onkeydown = e => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); $("bat-doc").click(); } };
 const td = document.querySelectorAll("[name=td]");
 td.forEach(x => { if (x.value === localStorage.td) x.checked = true; x.onchange = () => localStorage.td = x.value; });
-$("chon-giong").onchange = lam(async () => { localStorage.giong = $("chon-giong").value; veCauHinh(); nutDoc(); await goi("/api/nap", { giong: localStorage.giong }); });
+$("chon-giong").onchange = lam(async () => { localStorage.giong = $("chon-giong").value; veCauHinh(); dem(); });
 
 const soan = document.querySelector(".soan");
 soan.ondragover = e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); soan.classList.add("keo"); } };
@@ -86,8 +86,8 @@ function hienBai(v) {
   const moi = !bai || bai.ma !== v.ma; bai = v;
   $("ket-qua").hidden = false; soan.classList.add("gon"); $("kq-ten").textContent = v.ten;
   const n = v.cau?.length || 0, k = v.xong?.length || 0, d = dang(v);
-  $("kq-tt").textContent = v.trang_thai === "cho" ? (v.truoc ? `Chờ ${v.truoc} bài trước` : TT?.may === "dang_mo" ? "Đang mở giọng..." : "Đang chuẩn bị...")
-    : d ? (n ? `Đang đọc ${k}/${n} câu` : "Đang chuẩn bị...") : v.trang_thai === "xong" ? `${phut(v.dai)}${v.mat ? `, đọc trong ${v.mat} giây` : ""}` : v.trang_thai === "dung" ? "Đã dừng" : v.loi;
+  $("kq-tt").textContent = v.trang_thai === "cho" ? (v.truoc ? `Chờ ${v.truoc} bài trước` : "Đang chuẩn bị...")
+    : v.ghep ? "Đang ghép thành file..." : d ? (n && (k || TT?.mo_hinh !== "dang_nap") ? `Đang đọc ${k}/${n} câu` : TT?.mo_hinh === "dang_doc" ? "Đang chuẩn bị..." : "Đang nạp mô hình, chờ 10 đến 25 giây...") : v.trang_thai === "xong" ? `${phut(v.dai)}${v.mat ? `, đọc trong ${v.mat} giây` : ""}` : v.trang_thai === "dung" ? "Đã dừng" : v.loi;
   $("kq-tt").className = v.trang_thai === "loi" ? "loi" : "";
   $("kq-tien").hidden = !d; if (n) $("kq-tien").value = k / n; else $("kq-tien").removeAttribute("value");
   $("kq-dung").hidden = false; $("kq-dung").textContent = d ? "Dừng" : "Đọc tiếp"; if (!d && v.trang_thai === "xong") $("kq-dung").hidden = true;
@@ -238,7 +238,7 @@ const nutNghe = (khoa, ten, u, chuNut = "Nghe") => { const b = h("button", { tex
 function theGiong(g) {
   const t = g.tien_do || {}, chay = TT.train === g.ten, u = "/api/giong/" + encodeURIComponent(g.ten), xong = g.da_train && !chay;
   const nut = (chu, f, lop = "") => h("button", { textContent: chu, className: lop, onclick: lam(f) });
-  const the = h("section", { className: "the" }, h("h3", { textContent: g.ten }));
+  const the = h("section", { className: "the" }, h("h3", { textContent: g.ten + (g.tieng ? `, ${g.tieng.replace("T", "t")}` : "") }));
   if (xong) {
     if (g.moc.length > 1) {
       the.append(h("p", { className: "nhat", textContent: "Nghe thử rồi chọn bản giống bạn nhất. Bản được chọn dùng cho cả phần Đọc lẫn AI." }));
@@ -293,7 +293,12 @@ const themVideo = lam(async (ten, ds, tuThuMuc) => {
   } finally { delete chep[ten]; await lamMoi(true); }
   if (loi.length) bao(loi.slice(0, 5).join(" "), true, true);
 });
-$("tao").onclick = lam(async () => { const t = await hoi("Đặt tên cho giọng mới, ví dụ tên người nói:", true, "Tạo"); if (t) { await goi("/api/giong", { ten: t }); await lamMoi(true); } });
+$("tao").onclick = lam(async () => {
+  const ds = (await goi("/api/cai_dat")).khac.flatMap(m => m.tieng.map(([ma, chu]) => [`${ma}|${m.ten}`, `${chu} (mô hình ${m.ten})`]));      // chưa bỏ thêm mô hình nào thì không hỏi, mặc định tiếng Việt
+  $("hop-tieng").replaceChildren(...[["", "Tiếng Việt"], ...ds].map(([value, textContent]) => h("option", { value, textContent }))); $("hop-t").hidden = !ds.length;
+  const t = await hoi("Đặt tên cho giọng mới, ví dụ tên người nói:", true, "Tạo"), tieng = $("hop-tieng").value; $("hop-t").hidden = true;
+  if (t) { await goi("/api/giong", { ten: t, tieng }); await lamMoi(true); }
+});
 $("nhap").onclick = () => $("f-zip").click();
 $("f-zip").onchange = lam(async () => {
   const f = $("f-zip").files[0]; $("f-zip").value = ""; if (!f) return;
@@ -314,13 +319,12 @@ document.querySelectorAll("[data-app]").forEach(b => b.onclick = lam(async () =>
 $("chep").onclick = lam(async () => { await navigator.clipboard.writeText($("ma-mcp").textContent); $("chep").textContent = "Đã chép"; setTimeout(() => $("chep").textContent = "Chép", 2000); });
 goi("/api/song").then(s => { $("ban").textContent = s.ban; }).catch(() => {});
 $("dong-goi").onclick = lam(async () => { const r = await goi("/api/dong_goi", {}); bao("Đã đóng gói: " + r.file); });
-$("tat").onclick = lam(async () => { if (await hoi("Tắt hẳn phần mềm? Lần mở sau sẽ mất khoảng 20 giây để nạp lại giọng.", false, "Tắt hẳn")) { await goi("/api/tat", {}); window.close(); } });
 
 // ---------- Trạng thái chung ----------
 async function lamMoi() {
   try { TT = await goi("/api/trang_thai"); } catch (e) { $("may").textContent = ""; if (e.mat) bao(e.message, true, true); return; }
   if ($("bao").textContent.startsWith("Phần mềm đã tắt")) bao("");
-  $("may").textContent = TT.may === "loi" ? "Bộ đọc bị lỗi: " + TT.loi : TT.train ? "Đang tạo giọng, tạm thời chưa đọc được" : TT.may === "dang_mo" ? "Đang mở giọng, bạn cứ gõ chữ trước..." : TT.tren === "cpu" ? "Sẵn sàng (không có GPU nên đọc chậm)" : TT.pin ? "Sẵn sàng. Đang chạy pin nên đọc chậm, hãy cắm sạc" : "Sẵn sàng";
+  $("may").textContent = TT.train ? "Đang tạo giọng, tạm thời chưa đọc được" : TT.mo_hinh === "dang_nap" ? "Đang nạp mô hình..." : TT.mo_hinh === "dang_doc" ? "Đang đọc" + (TT.nhanh.so_ban > 1 ? `, ${TT.nhanh.so_ban} bản cùng lúc` : "") + (TT.pin ? ". Đang chạy pin nên chậm" : "") : TT.tren === "cpu" ? "Sẵn sàng (không có GPU nên đọc chậm)" : TT.pin ? "Sẵn sàng. Đang chạy pin nên đọc chậm, hãy cắm sạc" : "Sẵn sàng";
   const ds = TT.giong.filter(g => g.san_sang).map(g => g.ten), s = $("chon-giong"), k = ds.join("|");
   if (s.dataset.k !== k) {
     s.dataset.k = k; const cu = s.value || localStorage.giong; s.replaceChildren(...ds.map(x => h("option", { value: x, textContent: x })));

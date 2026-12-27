@@ -2,9 +2,11 @@
 import os, random, sys
 from pathlib import Path
 import chay  # noqa: F401
-from zipvoice.vizipvoice import normalize_vietnamese_text as norm
+import tieng as T
+from zipvoice.vizipvoice import normalize_vietnamese_text
 
 TD, ra = Path(os.environ["TD"]), Path(sys.argv[1])
+norm = normalize_vietnamese_text if T.cua(os.environ["GIONG"])[0] == "vi" else str      # tiếng khác: bộ chữ của mô hình tự đổi số
 clips, luu = TD / "nghe/clips", TD / "train"
 
 

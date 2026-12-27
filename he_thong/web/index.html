@@ -15,9 +15,11 @@
     <button role="tab" id="tab-phong" aria-controls="phong" aria-selected="false">Phòng thu</button>
     <button role="tab" id="tab-giong" aria-controls="giong" aria-selected="false">Giọng</button>
     <button role="tab" id="tab-ai" aria-controls="ai" aria-selected="false">Kết nối AI</button>
+    <button role="tab" id="tab-caidat" aria-controls="caidat" aria-selected="false">Cài đặt</button>
   </nav>
   <span id="may" role="status"></span>
 </header>
+<div id="do-dang" role="status" hidden><span id="dd-chu"></span><button id="dd-tiep" class="chinh">Đọc tiếp</button><button id="dd-bo">Để sau</button></div>
 <div id="bao" role="alert" hidden></div>
 
 <main id="doc" role="tabpanel" aria-labelledby="tab-doc">
@@ -40,6 +42,7 @@
     <div class="dau"><h2 id="kq-ten"></h2><span id="kq-tt" role="status"></span>
       <button id="kq-dung" hidden>Dừng</button><label id="o-kq-ch" hidden>Cấu hình <select id="kq-ch"></select></label><button id="kq-mo" hidden>Mở thư mục chứa file</button></div>
     <progress id="kq-tien" max="1" hidden></progress>
+    <div class="nhanh" hidden><button></button><span class="nhat"></span></div>
     <ol id="cau"></ol>
   </section>
   <section id="cu"><h2>Bài đã đọc</h2><ul id="lich-su"></ul></section>
@@ -61,8 +64,9 @@
   </section>
   <div class="dau" id="pd-dau"><h2>Danh sách</h2><span id="pd-tt" role="status"></span><button id="pd-dung" hidden>Dừng tất cả</button><button id="pd-tiep" hidden>Đọc tiếp các file dở</button><button id="pd-mo">Mở thư mục kết quả</button></div>
   <progress id="pd-tien" max="1" hidden></progress>
+  <div class="nhanh" hidden><button></button><span class="nhat"></span></div>
   <div id="pd-ds"></div>
-  <p class="nhat">Cứ để máy chạy qua đêm: máy không tự ngủ khi còn file, file nào lỗi thì bỏ qua để làm file sau. Đóng cửa sổ này máy vẫn đọc. Nhớ cắm sạc và đừng gập máy.</p>
+  <p class="nhat">Cứ để máy chạy qua đêm: máy không tự ngủ khi còn file, file nào lỗi thì bỏ qua để làm file sau. Đọc được câu nào máy lưu ngay câu đó: mất điện hay tắt máy giữa chừng thì lần sau đọc tiếp từ câu dở, không làm lại từ đầu. Lúc đóng cửa sổ, máy hỏi bạn muốn chạy cho xong hay dừng. Nhớ cắm sạc và đừng gập máy.</p>
   <details class="the"><summary>Chạy tự động bằng lệnh</summary>
     <p>Kéo thả file hay thư mục lên biểu tượng <b>DOC_PHU_DE.bat</b> cũng được. File đã đọc rồi thì lần sau tự bỏ qua. Lệnh mẫu theo lựa chọn ở trên:</p>
     <pre id="pd-lenh"></pre><button id="pd-chep">Chép lệnh</button>
@@ -121,10 +125,38 @@
   }
 }</pre>
   <button id="chep">Chép</button>
-  <h3>Phần mềm</h3>
+</main>
+
+<main id="caidat" role="tabpanel" aria-labelledby="tab-caidat" hidden>
+  <section class="the" id="cd-mo">
+    <h3>Mô hình và bộ nhớ</h3>
+    <p class="nhat">Mô hình là “bộ não” dùng để đọc. Máy chỉ nạp khi bạn bấm Đọc, và chỉ nạp một mô hình mỗi lúc. Lần đọc đầu sau khi nạp chờ thêm 10 đến 25 giây.</p>
+    <dl><dt>Mô hình</dt><dd>Tiếng Việt, có sẵn. <span id="cd-tt"></span></dd><dt>Tốn bộ nhớ</dt><dd id="cd-vram"></dd><dt>Máy còn trống</dt><dd id="cd-trong">Đang xem...</dd></dl>
+    <div class="hang"><button id="cd-nha">Giải phóng mô hình ngay</button></div>
+    <div class="chon-train">
+      <label>Đọc xong thì <select id="cd-nghi"><option value="0">gỡ mô hình ngay</option><option value="5">chờ 5 phút rồi gỡ (nên dùng)</option><option value="15">chờ 15 phút rồi gỡ</option><option value="30">chờ 30 phút rồi gỡ</option><option value="-1">giữ đến khi đóng cửa sổ</option></select>
+        <small>Chờ một chút thì đọc bài kế tiếp không phải nạp lại. Gỡ sớm thì máy nhẹ sớm.</small></label>
+      <label>Việc dài trên 10 phút thì <select id="cd-nhanh"><option value="">chạy một bản (nên dùng)</option><option value="1">tự thử chạy nhiều bản cùng lúc</option></select>
+        <small>Máy chạy thử thêm từng bản và đo thật. Nhanh hơn ít nhất 15% mới giữ, không thì trở về một bản. Luôn chừa bộ nhớ cho ứng dụng khác, và không thử khi chạy pin. Card mạnh, nhiều bộ nhớ mới có lợi.</small></label>
+    </div>
+    <p class="nhat">Đóng cửa sổ là phần mềm tự tắt và trả lại hết bộ nhớ. Đang đọc dở thì máy hỏi bạn trước.</p>
+  </section>
+  <section class="the" id="cd-tieng">
+    <h3>Ngôn ngữ</h3>
+    <p class="nhat">Phần mềm làm cho tiếng Việt, mô hình tiếng Việt có sẵn. Cần thêm tiếng Trung hoặc tiếng Anh thì bạn tự tải mô hình về, phần mềm không tự tải. Các tiếng khác (Thái, Nhật...) chưa có mô hình cùng loại nên chưa dùng được.</p>
+    <div id="cd-khac"></div>
+    <details><summary>Cách thêm tiếng Trung, tiếng Anh</summary><ol>
+      <li>Bấm “Mở thư mục mô hình”, tạo trong đó một thư mục mới, đặt tên <b>ZipVoice</b>.</li>
+      <li>Mở <a href="https://huggingface.co/k2-fsa/ZipVoice/tree/main/zipvoice" target="_blank" rel="noopener">trang tải mô hình</a>, tải đúng 3 file: <b>model.pt</b> (khoảng 0,5 GB), <b>model.json</b>, <b>tokens.txt</b>. Bỏ cả 3 vào thư mục ZipVoice, giữ nguyên tên file.</li>
+      <li>Quay lại đây bấm “Kiểm tra lại”. Hiện “Dùng được” là xong.</li>
+      <li>Sang mục Giọng, bấm “Tạo giọng mới” rồi chọn ngôn ngữ. File ghi âm phải nói đúng tiếng đó.</li>
+    </ol><p class="nhat">Trước khi dùng để bán hoặc quảng cáo, hãy đọc giấy phép trên trang tải: dữ liệu dạy các mô hình này chỉ cho dùng phi thương mại.</p></details>
+    <div class="hang"><button id="cd-kho">Mở thư mục mô hình</button><button id="cd-kiem">Kiểm tra lại</button></div>
+  </section>
+  <section class="the"><h3>Phần mềm</h3>
   <p>Voice2Voice Studio, phiên bản <b id="ban"></b>. Dr. Tran Quoc Hoai. <a href="https://github.com/drquochoai/voice2voice-studio/releases/latest" target="_blank" rel="noopener">Tải bản mới, báo lỗi</a></p>
-  <div class="hang"><button id="dong-goi">Đóng gói phần mềm cho người khác</button><button id="tat">Tắt hẳn phần mềm</button></div>
-  <p class="nhat">Bản đóng gói không kèm giọng hay video của ai. Đóng cửa sổ thì phần mềm vẫn chờ sẵn ở nền để lần sau mở ra dùng được ngay; “Tắt hẳn” sẽ trả lại bộ nhớ.</p>
+  <div class="hang"><button id="dong-goi">Đóng gói phần mềm cho người khác</button><button id="tat">Tắt phần mềm</button></div>
+  <p class="nhat">Bản đóng gói không kèm giọng hay video của ai.</p></section>
 </main>
 
 <footer id="phat" hidden>
@@ -134,6 +166,9 @@
 </footer>
 
 <dialog id="hop"><form method="dialog"><p id="hop-chu"></p><input id="hop-o" maxlength="40" autocomplete="off">
+  <label id="hop-t" hidden>Ngôn ngữ <select id="hop-tieng"></select></label>
   <div class="hang"><button value="" formnovalidate>Bỏ qua</button><button value="ok" class="chinh" id="hop-ok">Đồng ý</button></div></form></dialog>
-<script src="giao_dien.js"></script><script src="phu_de.js"></script><script src="phong_thu.js"></script>
+<dialog id="hop-tat"><form method="dialog"><p id="ht-chu"></p>
+  <div class="cot"><button value="xong" class="chinh">Chạy cho xong rồi tắt</button><button value="ngay">Dừng và tắt ngay, lần sau tiếp tục</button><button value="">Không tắt nữa</button></div></form></dialog>
+<script src="giao_dien.js"></script><script src="phu_de.js"></script><script src="phong_thu.js"></script><script src="cai_dat.js"></script>
 </body></html>

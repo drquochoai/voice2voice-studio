@@ -1,4 +1,4 @@
-"""Chạy một module zipvoice với 5 bản vá: python chay.py <module> [tham số...]
+"""Chạy một module zipvoice với 6 bản vá: python chay.py <module> [tham số...]
 1. Đọc/ghi âm thanh bằng soundfile (torchaudio mới đòi thêm torchcodec).
 2. Thay phần của k2 (k2 chỉ có bản GPU cho NVIDIA) bằng PyTorch thuần, giữ dropout khi train.
 """
@@ -50,6 +50,19 @@ if "k2" not in sys.modules:
 import zipvoice.models.zipvoice as Z  # noqa: E402
 _vi_tri = Z.get_tokens_index
 Z.get_tokens_index = lambda dai, n: _vi_tri([[int(d[0])] * len(d) if d else [] for d in dai], n)
+
+# 6. Thư viện đổi số và chữ viết tắt nạp lại mọi từ điển cho TỪNG câu (0,09 giây một câu, phụ đề 100 tiếng chờ hơn 2 giờ mới đọc). Nạp một lần rồi dùng lại, kết quả y hệt.
+import soe_vinorm  # noqa: E402
+_CHUAN = []
+
+
+def _chuan_chu(chu):
+    if not _CHUAN:
+        _CHUAN.append(soe_vinorm.SoeNormalizer())
+    return _CHUAN[0].normalize(chu)
+
+
+soe_vinorm.normalize_text = _chuan_chu
 
 if __name__ == "__main__":
     module = sys.argv[1]

@@ -1,4 +1,4 @@
-"""Máy chủ chạy nền: giữ model trong bộ nhớ, phục vụ giao diện (web/) và MCP (mcp_giong.py).
+"""Máy chủ chạy nền: phục vụ giao diện (web/) và MCP (mcp_giong.py), giao việc đọc cho doi_doc.py. Tự nó không giữ model, và tự tắt khi không còn cửa sổ lẫn việc (class Canh).
 Chỉ nghe ở 127.0.0.1. Bài đọc lưu tại CAC_GIONG/<giọng>/TIEN_DO/doc/<mã>.json; mất điện thì lần mở sau đọc tiếp."""
 import asyncio, fcntl, hashlib, itertools, json, os, queue, re, shutil, subprocess, sys, threading, time, traceback, uuid, zipfile
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -6,10 +6,12 @@ from pathlib import Path
 from types import SimpleNamespace
 import numpy as np, soundfile as sf, uvicorn
 import am_mau
+import doi_doc
 import phu_de
 import phong_thu as P
+import tieng as T
 from fastapi import Body, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from tien_do import CO_TIENG
 
@@ -18,7 +20,8 @@ GOC = MA.parent.parent
 W = Path(os.environ.setdefault("W", "/root/giong"))
 CAC, KQ, CONG = GOC / "CAC_GIONG", GOC / "KET_QUA", int(os.environ.get("CONG", 17860))
 TEN = re.compile(r"^[^\W_][\w _-]{0,39}$")
-NGHI_MAY = 2 * 3600       # không dùng 2 giờ thì trả bộ nhớ GPU; lần sau nạp lại mất vài giây
+NGHI = (0, 5, 15, 30, -1)           # số phút chờ trước khi gỡ mô hình cho người dùng chọn; 0 = gỡ ngay, -1 = giữ tới khi đóng cửa sổ
+CHU_GIAY = T.CAC_TIENG["vi"][1]     # tiếng Việt đọc khoảng 23 ký tự mỗi giây; tiếng khác thì quy đổi bằng T.nang
 
 
 # ---------- Tiện ích ----------
@@ -38,6 +41,13 @@ def ghi_json(p, d):
     with open(tam, "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False); f.flush(); os.fsync(f.fileno())
     os.replace(tam, p)
+
+
+CAI = {"nghi": 5, "nhanh": False, "vram": {}, "toc": 4.0}      # cài đặt của máy này; vram: bộ nhớ card từng mô hình đã dùng (đo thật), toc: số giây âm thanh đọc được mỗi giây
+
+
+def luu_cai(**k):
+    CAI.update(k); ghi_json(CAC / "cai_dat.json", CAI)
 
 
 def win(p):
@@ -72,7 +82,10 @@ def noi_model(g, moc):
     moc = str(moc or moc_chon(g) or "goc")
     if moc != "goc" and (not moc.isdigit() or int(moc) not in cac_moc(g)):
         loi(f"Giọng này không có bản {moc}.")
-    return moc, W / "model_goc" if moc == "goc" else g / "MODEL" / moc
+    d = T.goc(g) if moc == "goc" else g / "MODEL" / moc
+    if not doi_doc.file_model(d).is_file():
+        loi(f"Không thấy mô hình {d.name}. Hãy bỏ lại mô hình đó vào thư mục MO_HINH.")
+    return moc, d
 
 
 def ten_file(chu):
@@ -225,6 +238,10 @@ class Thuc:
 
 
 # ---------- Bộ đọc: một luồng riêng giữ model ----------
+class HetDia(RuntimeError):
+    """Ổ đĩa sắp đầy."""
+
+
 class Dung(Exception):
     """Người dùng bấm dừng, hoặc phải nhường máy cho việc tạo giọng."""
 
@@ -250,31 +267,23 @@ class May:
     def __init__(self):
         self.hang, self.viec, self.khoa, self.thuc = Hang(), {}, threading.RLock(), Thuc()
         self.gap = queue.Queue()        # đoạn nghe thử của Phòng thu: chen vào giữa các lượt của bài đang đọc
-        self.may, self.trang_thai, self.loi, self.dung_luc = None, "dang_mo", "", time.time()
-        self.nong = set()
+        self.doi, self.dung_luc, self.dang_lam, self.nhanh = doi_doc.Doi(pin=lambda: dung_pin()), time.time(), False, False       # nhanh: người dùng bấm "Thử chạy nhanh hơn" cho lần này
 
     def chay(self):
-        try:
-            self._mo_may()
-        except Exception as e:
-            traceback.print_exc(); self.trang_thai, self.loi = "loi", str(e)
-        self._doc_do()
+        self._doc_do(); self._don()
         while True:
             try:
-                lenh, v = self.hang.get(timeout=60)
+                lenh, v = self.hang.get(timeout=3)
             except queue.Empty:
-                if self.may and self.may.model and time.time() - self.dung_luc > NGHI_MAY:
-                    self.may.nha()
+                if self.doi.tho and self.con_giu() == 0:
+                    self.doi.nha()
                 continue
             try:
-                self.dung_luc = time.time()
+                self.dung_luc, self.dang_lam = time.time(), True
                 if lenh == "gap":
                     self._lam_gap()
                 elif lenh == "nha":
-                    self.may and self.may.nha()
-                elif lenh == "nap":
-                    if self.may and not TRAIN.dang():
-                        self._nap(*v)
+                    self.doi.nha()
                 elif v["trang_thai"] != "cho":      # đã dừng khi còn xếp hàng
                     pass
                 elif v["loai"] == "phu_de" and (TRAIN.dang() or self._bi_train()):      # đang tạo giọng: phụ đề đứng chờ, xong thì tự đọc
@@ -283,48 +292,43 @@ class May:
                     self.thuc.dat(True); self._lam(v)
                 else:
                     self._cap_nhat(v, trang_thai="dung")
+            except Dung:            # dừng ngay lúc còn đang chuẩn bị chữ
+                self._cap_nhat(v, trang_thai="dung")
             except Exception as e:
                 traceback.print_exc()
-                if lenh == "doc" and v["loai"] == "phu_de" and not v.get("thu_lai") and not v.get("dung") and not TRAIN.dang() and not self._bi_train():
+                if isinstance(e, (doi_doc.HetNho, doi_doc.MatTho)):
+                    self.doi.nha()
+                if lenh == "doc" and v["loai"] == "phu_de" and not v.get("thu_lai") and not v.get("dung") and not TRAIN.dang() and not self._bi_train() and not isinstance(e, HetDia):
                     self._cap_nhat(v, trang_thai="cho", thu_lai=1); self.hang.put(("doc", v))      # chạy qua đêm không ai trông: tự thử lại một lần
                 elif lenh == "doc":
                     self._cap_nhat(v, trang_thai="loi", loi=getattr(e, "detail", None) or str(e))
             finally:
-                self.dung_luc = time.time()
+                self.dung_luc, self.dang_lam = time.time(), False
                 if lenh == "doc" and self.hang.empty():
-                    self.thuc.dat(False)
+                    self.thuc.dat(False); self.nhanh = False; self.doi.con(1); self._don()
 
-    def _mo_may(self):
-        import bo_doc
-        self.B = bo_doc
-        g = giong_gan_nhat()
-        try:
-            self.may = bo_doc.BoDoc()
-            if g and not TRAIN.dang():
-                self._nap(g.name, "")
-        except Exception:
-            traceback.print_exc()
-            if self.may and self.may.may.type == "cpu":
-                raise
-            print("GPU khong dung duoc, chuyen sang CPU", flush=True)
-            self.may = bo_doc.BoDoc("cpu")
-        bo_doc.normalize_vietnamese_text("Ngày 1/2")
-        bo_doc.don_nho()
-        self.trang_thai = "san_sang"
-        print("San sang tren", self.may.may, flush=True)
+    def con_giu(self):
+        """Còn bao nhiêu giây nữa thì tự gỡ mô hình; None = giữ tới khi đóng cửa sổ."""
+        return None if CAI["nghi"] < 0 else max(0, round((CAI["nghi"] * 60 or 10) - (time.time() - self.dung_luc)))
 
-    def _nap(self, ten, moc):
-        g = CAC / ten
-        if not (g / "MODEL/mau.txt").exists():
-            return
-        _, d = noi_model(g, moc)
-        dau = self.may.mo_mau(g)[1]
-        m = self.may.mo(d)
-        if not self.nong:       # lần đầu GPU phải chuẩn bị ~5 giây: làm luôn lúc mở máy
-            c = "Hôm nay chúng ta cùng tìm hiểu về bệnh suy giãn tĩnh mạch."
-            for cau in (["Xin chào các bạn."], [c] * 2, [c] * 4, [c] * 6, [c + " " + c] * 2):
-                self.may._luot(*m, dau, cau, [1.0] * len(cau), 2, 1)
-            self.nong.add(1)
+    def mo_hinh(self):
+        return "dang_nap" if self.doi.dang_nap else "dang_doc" if self.dang_lam and self.doi.tho else "cho" if self.doi.tho else "chua_nap"
+
+    def dang_doc(self):
+        return [v for v in list(self.viec.values()) if v["trang_thai"] in ("cho", "dang_doc")]
+
+    def con_lai(self):
+        """Ước lượng số giây để làm hết các bài đang xếp hàng."""
+        return sum(v["con_chu"] if "con_chu" in v else len(v.get("chu") or "") * T.nang(CAC / v["giong"]) for v in self.dang_doc()) / CHU_GIAY / max(0.3, self.doi.toc or CAI["toc"])
+
+    @staticmethod
+    def _don():
+        """Dọn câu cũ. Bài nào chưa xong thì câu đã đọc của nó được giữ."""
+        chua = {x["ma"] for x in cac_bai() if x["trang_thai"] != "xong"}
+        for f in doi_doc.GIU.glob("*.txt"):
+            if f.stem not in chua:
+                f.unlink(missing_ok=True)
+        doi_doc.don_nho()
 
     def _doc_do(self):
         """Bài đang đọc dở lúc mất điện: đọc tiếp."""
@@ -336,7 +340,7 @@ class May:
     def _cap_nhat(self, v, **k):
         with self.khoa:
             v.update(k)
-            ghi_json(CAC / v["giong"] / "TIEN_DO/doc" / f"{v['ma']}.json", {a: b for a, b in v.items() if a not in ("dung", "file")})
+            ghi_json(CAC / v["giong"] / "TIEN_DO/doc" / f"{v['ma']}.json", {a: b for a, b in v.items() if a not in ("dung", "file", "chuan_bi")})
 
             BAI[v["giong"], v["ma"]] = gon_bai(v)
 
@@ -358,20 +362,20 @@ class May:
         return self.viec[ma]
 
     def _lam(self, v):
-        if not self.may:
-            raise RuntimeError("Bộ đọc chưa mở được: " + self.loi)
         if TRAIN.dang():
             raise RuntimeError("Máy đang tạo giọng. Hãy tạm dừng việc đó rồi đọc lại.")
         g, t0 = CAC / v["giong"], time.time()
-        v["moc"], d = noi_model(g, v["moc"])
+        v["moc"], d = noi_model(g, v["moc"]); self.doi.san = str(doi_doc.file_model(d))
         if not v.get("cau"):
-            c = self.B.tach_cau(v["chu"]) if "doan" not in v or v.get("kieu") == "lien" else self._tach_doan(v)
+            c = self.doi.tach([v["chu"]], T.cua(g)[0])[0] if "doan" not in v or v.get("kieu") == "lien" else self._tach_doan(v)
             if not c:
                 raise RuntimeError("Không có chữ nào để đọc.")
             v.update(cau=[x[0] for x in c], doc=[x[1] for x in c], nghi=[x[2] for x in c])
+        for i in [i for i, x in enumerate(v["doc"]) if x is None]:      # câu người dùng vừa sửa chữ
+            v["doc"][i] = " ".join(x[1] for x in self.doi.tach([v["cau"][i]], T.cua(g)[0])[0]) or v["cau"][i]
         ch = v["ch"] = P.chuan(v.get("ch"))         # bài cũ chưa có cấu hình thì dùng bản gốc
-        self._cap_nhat(v, trang_thai="dang_doc")
-        m, chinh = ch["model"], {}
+        v.pop("ghep", None); v.pop("chuan_bi", None); self._cap_nhat(v, trang_thai="dang_doc")
+        m, chinh, co_chu, xem_dia = ch["model"], {}, [len(x) * T.nang(g) for x in v["doc"]], [0.0]; tong_chu = sum(co_chu); da = [0, set()]
 
         def bao(ra, xong):          # câu nào vừa đọc xong thì chỉnh âm luôn, để nghe được ngay
             moi = [i for i in sorted(xong) if ra[i] not in chinh]
@@ -379,28 +383,35 @@ class May:
                 for i, f in zip(moi[k:k + 8], P.chinh_cac([ra[i] for i in moi[k:k + 8]], ch["am"])):
                     chinh[ra[i]] = f
                 v["file"] = [chinh.get(f) for f in ra]; v["xong"] = [i for i in sorted(xong) if ra[i] in chinh]
+            da[0] += sum(co_chu[i] for i in xong - da[1]); da[1] = set(xong); v["con_chu"] = tong_chu - da[0]
+            if xem_dia[0] == 0:
+                self._du_dia(v, True)
         hat = {int(k): m["hat"] + h - 666 for k, h in v.get("hat", {}).items()}
 
         def dung():
             self._lam_gap()
+            if time.time() - xem_dia[0] > 20:
+                xem_dia[0] = time.time(); self._du_dia(v); self.doi.nhanh = CAI["nhanh"] or self.nhanh
             return v.get("dung") or self._bi_train() or v["loai"] == "phu_de" and self.hang.co_bai_gap()
 
         def doc(toc_do):
             toc_do = [x * m["toc_do"] for x in toc_do] if isinstance(toc_do, list) else toc_do * m["toc_do"]
-            ra = self.may.doc(g, d, v["doc"], toc_do, m["buoc"], hat, bao, dung, **self._ts(m))
+            ra = self.doi.doc(g, d, v["doc"], toc_do, m["buoc"], hat, bao, dung, ma=v["ma"], dai=self.con_lai() > 600, **self._ts(m))
             return ra and [chinh[f] for f in ra]
         try:
             ra = doc(v["toc_do"])
             if ra is None:
                 raise Dung
-            self._ghep_bai(v, ra, doc, g)
+            v["ghep"] = True; self._ghep_bai(v, ra, doc, g)
         except Dung:
             if v.get("dung"):
                 return self._cap_nhat(v, trang_thai="dung")
             if v["loai"] == "phu_de":
                 self._cap_nhat(v, trang_thai="cho"); return self.hang.put(("doc", v))
             raise RuntimeError("Đã nhường máy cho việc tạo giọng. Bấm đọc lại sau, phần đã đọc vẫn còn.") from None
-        self._cap_nhat(v, trang_thai="xong", mat=round(time.time() - t0, 1))
+        v.pop("ghep", None); self._cap_nhat(v, trang_thai="xong", mat=round(time.time() - t0, 1)); doi_doc.bo_giu(v["ma"])
+        if self.doi.toc or self.doi.vram:
+            luu_cai(toc=round(self.doi.toc or CAI["toc"], 2), vram={**CAI["vram"], (k := T.cua(g)[1] or "vi"): max(self.doi.vram, CAI["vram"].get(k, 0))})        # bài ngắn đo ra ít hơn, giữ số lớn nhất
         print(f"Doc xong {v['ten']}: {len(ra)} cau, {v['dai']:.1f}s am thanh, mat {v['mat']}s", flush=True)
 
     def _ghep_bai(self, v, ra, doc, g):
@@ -410,6 +421,15 @@ class May:
             self._ghep_phu_de(v, ra, doc)
         else:
             self._ghep(v, ra, g)
+
+    @staticmethod
+    def _du_dia(v, dau=False):
+        """Hết ổ đĩa giữa chừng là hỏng cả hệ thống Linux lẫn Windows: báo sớm. dau: tính cả phần sắp ghi."""
+        giay = v.get("con_chu", 0) / CHU_GIAY; am = max(giay, v["doan"][-1].get("end", 0) if v.get("doan") else 0) * 2 * v["ch"]["am"]["tan_so"] if dau else 0
+        for o, can in ((Path("/mnt/c"), 3e9 + (giay * 96000 if dau else 0) + am), (GOC, 1e9 + am * 1.5)):
+            trong = shutil.disk_usage(o).free if o.is_dir() else 1e15
+            if trong < can:
+                raise HetDia(f"Ổ {win(o)[:2]} chỉ còn trống {trong / 1e9:.0f} GB, bài này cần khoảng {can / 1e9:.0f} GB. Hãy dọn bớt rồi bấm Đọc tiếp, phần đã đọc vẫn còn.")
 
     def _lam_gap(self):
         while True:
@@ -422,15 +442,17 @@ class May:
             except Exception as e:
                 hen.set_exception(e)
 
-    def doc_gap(self, g, cau, model, cho=600):
-        """Đọc ngay các câu (đã chuẩn hóa) với thông số model cho trước, trả về các file chưa chỉnh âm. Gọi từ luồng khác."""
-        if not self.may:
-            raise RuntimeError("Đang mở giọng, hãy chờ vài giây." if self.trang_thai == "dang_mo" else "Bộ đọc chưa mở được: " + self.loi)
+    def goi_gap(self, ham, cho=600):
+        """Chạy ham() trong luồng giữ bộ đọc, chen trước mọi bài đang xếp hàng. Gọi từ luồng khác."""
         if TRAIN.dang():
             raise RuntimeError("Máy đang tạo giọng. Hãy tạm dừng việc đó rồi thử lại.")
-        _, d = noi_model(g, model["moc"]); hen = Future()
-        self.gap.put((lambda: self.may.doc(g, d, cau, model["toc_do"], model["buoc"], **self._ts(model)), hen)); self.hang.put(("gap", None))
+        hen = Future(); self.gap.put((ham, hen)); self.hang.put(("gap", None))
         return hen.result(cho)
+
+    def doc_gap(self, g, cau, model):
+        """Đọc ngay các câu (đã chuẩn hóa) với thông số model cho trước, trả về các file chưa chỉnh âm."""
+        _, d = noi_model(g, model["moc"])
+        return self.goi_gap(lambda: self.doi.doc(g, d, cau, model["toc_do"], model["buoc"], **self._ts(model)))
 
     @staticmethod
     def _ts(m):
@@ -457,9 +479,7 @@ class May:
         if not v.get("ten_that"):
             v["ten_that"] = chua_trung(k / f"{v['ten']}.wav").stem
         wav = k / f"{v['ten_that']}.wav"
-        v["moc_gio"] = self.B.ghep(ra, self.nghi(v), wav)
-        if v["ch"]["am"]["vang"] or v["ch"]["am"]["tan_so"] != P.SR:
-            P.ghi(wav, *P.ca_bai(sf.read(wav, dtype="float32")[0], v["ch"]["am"]))
+        v["moc_gio"] = doi_doc.ghep(ra, self.nghi(v), wav); P.ca_bai_file(wav, v["ch"]["am"])
         v["dai"] = v["moc_gio"][-1][1]
         self._ra_mp3(wav, wav.with_suffix(".mp3"))
         ghi_srt(wav.with_suffix(".srt"), v["cau"], v["moc_gio"])
@@ -472,14 +492,17 @@ class May:
     # --- lồng tiếng video, phụ đề: mỗi đoạn có giờ bắt đầu ---
     def _tach_doan(self, v):
         ra, v["thuoc"] = [], []
-        for i, s in enumerate(v["doan"]):
-            for c in self.B.tach_cau(s["text"]):
-                ra.append(c); v["thuoc"].append(i)
+        for k in range(0, len(v["doan"]), 1000):
+            if v.get("dung"):
+                raise Dung
+            v["chuan_bi"] = k
+            for i, ds in enumerate(self.doi.tach([s["text"] for s in v["doan"][k:k + 1000]], T.cua(CAC / v["giong"])[0]), k):
+                ra += ds; v["thuoc"] += [i] * len(ds)
         return ra
 
     def _khop_gio(self, v, ra, doc, tong, wav):
         """Đặt từng đoạn đúng giờ của nó rồi ghi ra wav. Ghi nối tiếp chứ không giữ cả bài trong bộ nhớ, nên phim dài mấy giờ cũng được. Trả về (giờ từng câu, độ dài lời, lưu ý)."""
-        SR, nghi, doan, thuoc, n = self.B.SR, self.nghi(v), v["doan"], v["thuoc"], len(v["doan"])
+        SR, nghi, doan, thuoc, n = P.SR, self.nghi(v), v["doan"], v["thuoc"], len(v["doan"])
 
         def dai_doan(ra):
             d = [0.0] * n
@@ -495,7 +518,7 @@ class May:
             if ra is None:
                 raise Dung
         luu_y, moc, t, i, da = [], [], 0.0, 0, 0       # da: số mẫu đã ghi
-        with sf.SoundFile(wav, "w", SR, 1, "PCM_16", format="WAV") as o:
+        with sf.SoundFile(wav, "w", SR, 1, "PCM_16", format=doi_doc.dang_wav((max(tong, doan[-1]["start"]) + sum(d)) * SR)) as o:
             def lang(toi):
                 nonlocal da
                 while da < toi:
@@ -512,30 +535,29 @@ class May:
                         t += nghi[i]
                     i += 1
             lang(int(tong * SR))
-        am = v["ch"]["am"]
-        if am["vang"] or am["tan_so"] != SR:
-            P.ghi(wav, *P.ca_bai(sf.read(wav, dtype="float32")[0], am))
+        P.ca_bai_file(wav, v["ch"]["am"])
         return moc, t, luu_y
 
     def _ghep_phu_de(self, v, ra, doc):
         k = Path(v["noi"]) if v.get("noi") else KQ / v["giong"] / "PHU_DE" / v["lo"]
         cu = v.get("ra")
         if not cu:
-            k.mkdir(parents=True, exist_ok=True); (k / "WAV").mkdir(exist_ok=True)
+            k.mkdir(parents=True, exist_ok=True)
             t = chua_trung(k / f"{v['ten']}.mp3").stem
             cu = dict(mp3=str(k / f"{t}.mp3"), wav=str(k / "WAV" / f"{t}.wav"), srt=str(k / f"{t} (khớp giọng).srt"))
         tam = W / "tam" / f"{v['ma']}.wav"; tam.parent.mkdir(exist_ok=True)
         try:
             if v["kieu"] == "lien":
-                moc, luu_y = self.B.ghep(ra, self.nghi(v), tam), []; dai = moc[-1][1]; am = v["ch"]["am"]
-                if am["vang"] or am["tan_so"] != P.SR:
-                    P.ghi(tam, *P.ca_bai(sf.read(tam, dtype="float32")[0], am))
+                moc, luu_y = doi_doc.ghep(ra, self.nghi(v), tam), []; dai = moc[-1][1]; P.ca_bai_file(tam, v["ch"]["am"])
             else:
                 moc, dai, luu_y = self._khop_gio(v, ra, doc, v["doan"][-1]["end"], tam)
+            if tam.stat().st_size > doi_doc.WAV_TOI_DA:     # dài cỡ một ngày trở lên: file wav thường không chứa nổi, chỉ để mp3
+                cu.pop("wav", None)
             for d in cu.values():
                 Path(d).parent.mkdir(parents=True, exist_ok=True)
             self._ra_mp3(tam, cu["mp3"])
-            shutil.copyfile(tam, cu["wav"] + ".tam"); os.replace(cu["wav"] + ".tam", cu["wav"])
+            if "wav" in cu:
+                shutil.copyfile(tam, cu["wav"] + ".tam"); os.replace(cu["wav"] + ".tam", cu["wav"])
         finally:
             tam.unlink(missing_ok=True)
         ghi_srt(Path(cu["srt"]), v["cau"], moc)
@@ -573,7 +595,7 @@ BAI = {}        # (giọng, mã) -> tóm tắt bài. Đọc lại hàng trăm fi
 
 
 def gon_bai(v):
-    return {**{a: v.get(a) for a in ("ma", "loai", "giong", "ten", "trang_thai", "loi", "dai", "luc", "tao", "lo", "dau", "ten_ch")},
+    return {**{a: v.get(a) for a in ("ma", "loai", "giong", "ten", "trang_thai", "loi", "dai", "luc", "tao", "lo", "dau", "ten_ch", "tam")},
             "ra": v.get("ra") or {}, "n": len(v.get("cau") or []), "luu_y": len(v.get("luu_y") or [])}
 
 
@@ -594,9 +616,9 @@ def cac_bai():
 
 
 def giong_gan_nhat():
-    """Giọng dùng gần nhất đã sẵn sàng."""
+    """Giọng dùng gần nhất đã sẵn sàng. Giọng tiếng khác thì phải tự chọn, nếu không bài tiếng Việt sẽ bị đọc bằng giọng đó."""
     ds = [g for g in CAC.glob("*") if (g / "MODEL/mau.txt").exists() and TEN.match(g.name)]
-    return max(ds, key=lambda g: ((g / "MODEL/chon.txt").exists(), (g / "TIEN_DO/doc").stat().st_mtime if (g / "TIEN_DO/doc").exists() else 0), default=None)
+    return max(ds, key=lambda g: ((g / "MODEL/chon.txt").exists(), T.cua(g)[0] == "vi", (g / "TIEN_DO/doc").stat().st_mtime if (g / "TIEN_DO/doc").exists() else 0), default=None)
 
 
 def dat_mui_gio():
@@ -621,7 +643,13 @@ async def chi_may_nay(rq: Request, tiep):
     if rq.headers.get("host") not in CHO_PHEP or (nguon and nguon.split("://")[-1] not in CHO_PHEP) \
             or rq.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
         return JSONResponse({"detail": "Bị chặn"}, 403)
-    r = await tiep(rq)
+    if "sec-fetch-site" not in rq.headers and rq.url.path != "/api/song":       # AI hoặc script gọi, không phải cửa sổ
+        CANH.luc_ai = time.monotonic()
+    sse = rq.url.path == "/api/cua_so"; CANH.goi += not sse
+    try:
+        r = await tiep(rq)
+    finally:
+        CANH.goi -= not sse
     r.headers["Cache-Control"] = "no-cache"
     r.headers["X-Frame-Options"] = "DENY"
     return r
@@ -632,13 +660,13 @@ BAN = (GOC / "VERSION").read_text().strip() if (GOC / "VERSION").exists() else "
 
 @app.get("/api/song")
 def song():
-    return {"goc": win(GOC), "may": MAY.trang_thai, "ban": BAN}
+    return {"goc": win(GOC), "may": "san_sang", "ban": BAN, "cua_so": CANH.so}
 
 
 def tom_tat(v):
     k = ("ma", "loai", "giong", "ten", "moc", "toc_do", "ten_ch", "trang_thai", "loi", "xong", "cau", "moc_gio", "dai", "mat", "luc", "luu_y", "chu", "lo", "kieu")
     r = {a: v[a] for a in k if a in v}
-    r["ra"] = {a: win(b) for a, b in v.get("ra", {}).items()}
+    r["ra"] = {a: win(b) for a, b in v.get("ra", {}).items()}; r["ghep"] = bool(v.get("ghep"))
     if v["trang_thai"] == "cho":
         r["truoc"] = sum(1 for x in list(MAY.viec.values()) if x["trang_thai"] == "dang_doc" or x["trang_thai"] == "cho" and x["luc"] < v["luc"] and (x["loai"] != "phu_de" or v["loai"] == "phu_de"))
     return r
@@ -661,10 +689,13 @@ def trang_thai():
         if t.get("trang_thai") == "dang_chay" and dang != g.name:
             t = {**t, "trang_thai": "dung", "chu": "Lần trước bị ngắt giữa chừng. Bấm Chạy tiếp để làm tiếp từ chỗ dở."}
         ds.append(dict(ten=g.name, san_sang=(g / "MODEL/mau.txt").exists(), da_train=bool(moc_chon(g)), chon=moc_chon(g), moc=cac_moc(g), tien_do=t, cau_hinh=PT.ten_cau_hinh(g), ch_mac_dinh=PT._mac_dinh(g),
-                       video=[] if moc_chon(g) else file_train(g), thong_so=thong_so(g), da_chot=(g / "TIEN_DO/train/train.tsv").exists(),
+                       video=[] if moc_chon(g) else file_train(g), thong_so=thong_so(g), tieng="" if (t := T.cua(g)[0]) == "vi" else T.CAC_TIENG[t][0], chu_giay=T.CAC_TIENG[t][1], da_chot=(g / "TIEN_DO/train/train.tsv").exists(),
                        thu=[f.name for f in sorted((g / "NGHE_THU").glob("[01]_*.wav"))]))
     gan = giong_gan_nhat()
-    return dict(may=MAY.trang_thai, loi=MAY.loi, tren=MAY.may.may.type if MAY.may else "", train=dang, pin=dung_pin(), duoi=sorted(CO_TIENG), giong=ds, mac_dinh=gan.name if gan else "", goc=win(GOC))
+    ds_do = [x for x in cac_bai() if x.get("tam")]; dang_doc = MAY.dang_doc(); con = MAY.con_lai(); do = MAY.doi.do
+    return dict(may="san_sang", loi="", tren=MAY.doi.loai, mo_hinh=MAY.mo_hinh(), con_giu=MAY.con_giu(), do_dang=len(ds_do), so_bai=len(dang_doc), con_lai=round(con),
+                nhanh=dict(duoc=MAY.doi.loai == "cuda" and con > 600 and not dung_pin(), bat=MAY.nhanh or CAI["nhanh"], so_ban=len(MAY.doi.tho) if dang_doc else 0, do=dict(n=do.n, xong=do.xong, ly_do=do.ly_do) if do else None),
+                train=dang, pin=dung_pin(), duoi=sorted(CO_TIENG), giong=ds, mac_dinh=gan.name if gan else "", goc=win(GOC))
 
 
 def nhan_chung(d):
@@ -717,8 +748,8 @@ def tao_phu_de(b, ten, d, lo, chung):
     doan = phu_de.gom(phu_de.doc(b, p))
     if not doan:
         loi(f"{p}: không thấy câu phụ đề nào trong file này.")
-    if doan[-1]["end"] > 24 * 3600:
-        loi(f"{p}: giờ trong phụ đề vượt quá 24 giờ, có thể file bị sai.")
+    if doan[-1]["end"] > 300 * 3600:
+        loi(f"{p}: giờ trong phụ đề vượt quá 300 giờ, có thể file bị sai.")
     kieu, nhanh = "lien" if d.get("kieu") == "lien" else "khop", min(2.0, max(1.0, float(d.get("nhanh") or 1.3)))
     noi = nix(d["noi"]) if d.get("noi") else None
     if noi and not noi.is_absolute():
@@ -774,7 +805,9 @@ def tra_bai(x):
     v = MAY.viec.get(x["ma"]) if x["trang_thai"] in ("cho", "dang_doc") else None
     r = {k: x.get(k) for k in ("ma", "giong", "ten", "lo", "trang_thai", "loi", "dai", "n", "luu_y", "luc", "ten_ch", "bo_qua")}
     if v and v["trang_thai"] == "dang_doc":
-        r.update(xong=len(v.get("xong", [])), n=len(v.get("cau", [])))
+        r.update(xong=len(v.get("xong", [])), n=len(v.get("cau", [])), ghep=bool(v.get("ghep")))
+    elif v and "chuan_bi" in v:
+        r.update(chuan_bi=v["chuan_bi"], n=len(v["doan"]))
     r["ra"] = {a: win(b) for a, b in x["ra"].items()}
     return r
 
@@ -825,6 +858,17 @@ def dung_doc(ma: str):
     dung_bai(MAY.tim(ma)); return {}
 
 
+@app.post("/api/viec/{ma}/bo")
+def bo_bai(ma: str):
+    """Bỏ hẳn một bài đọc dở khỏi danh sách. Các câu đã đọc của nó sẽ được dọn; file kết quả (nếu có) không bị đụng tới."""
+    v = MAY.tim(ma)
+    if v["trang_thai"] not in ("dung", "loi"):
+        loi("Chỉ bỏ được bài đã dừng hoặc bị lỗi.", 409)
+    with MAY.khoa:
+        (CAC / v["giong"] / "TIEN_DO/doc" / f"{ma}.json").unlink(missing_ok=True); BAI.pop((v["giong"], ma), None); MAY.viec.pop(ma, None)
+    doi_doc.bo_giu(ma); return {}
+
+
 @app.post("/api/viec/{ma}/doc_lai")
 def doc_lai(ma: str, d: dict = Body()):
     """Đọc lại một câu (cach khác), hoặc cả bài nếu trước đó bị dừng/lỗi. {"cau": số, "chu": chữ mới (nếu muốn sửa)}"""
@@ -839,14 +883,12 @@ def doc_lai(ma: str, d: dict = Body()):
             loi("Không có câu này.")
         moi = str(d.get("chu") or "").strip()
         if moi and moi != v["cau"][i]:
-            import bo_doc
-            c = bo_doc.tach_cau(" ".join(moi.split()))
-            if not c:
+            if not re.search(r"\w", moi):
                 loi("Câu mới không có chữ.")
-            v["cau"][i], v["doc"][i] = moi, " ".join(x[1] for x in c)
+            v["cau"][i], v["doc"][i] = " ".join(moi.split()), None       # tới lượt đọc mới đổi số và chữ viết tắt
         else:
             v["hat"][str(i)] = v["hat"].get(str(i), 666) + 1
-    for k in ("dung", "thu_lai"):
+    for k in ("dung", "thu_lai", "tam"):
         v.pop(k, None)
     v["loi"] = ""; v["luc"] = time.time(); MAY._cap_nhat(v, trang_thai="cho"); MAY.hang.put(("doc", v))
     return tom_tat(v)
@@ -859,7 +901,9 @@ def doi_cau_hinh(ma: str, d: dict = Body()):
     if v["trang_thai"] in ("cho", "dang_doc"):
         loi("Bài này đang đọc.", 409)
     moi = nhan_chung({"giong": v["giong"], "cau_hinh": d.get("cau_hinh")})
-    v.pop("dung", None); v.update(ch=moi["ch"], ten_ch=moi["ten_ch"], moc=moi["moc"], xong=[], loi="", luc=time.time()); v.pop("file", None)
+    for k in ("dung", "tam", "con_chu"):
+        v.pop(k, None)
+    v.update(ch=moi["ch"], ten_ch=moi["ten_ch"], moc=moi["moc"], xong=[], loi="", luc=time.time()); v.pop("file", None)
     MAY._cap_nhat(v, trang_thai="cho"); MAY.hang.put(("doc", v))
     return tom_tat(v)
 
@@ -887,11 +931,6 @@ def lich_su(giong: str = ""):
 
 
 # ---------- Giọng ----------
-@app.post("/api/nap")
-def nap(d: dict = Body()):
-    g = thu_muc(d.get("giong")); MAY.hang.put(("nap", (g.name, d.get("moc") or ""))); return {}
-
-
 def tao_thu_muc(ten):
     ten = " ".join(str(ten or "").split())
     if not TEN.match(ten):
@@ -905,7 +944,14 @@ def tao_thu_muc(ten):
 
 @app.post("/api/giong")
 def tao_giong(d: dict = Body()):
-    return {"ten": tao_thu_muc(d.get("ten")).name}
+    """tieng: "" = tiếng Việt, hoặc "<mã>|<tên mô hình trong MO_HINH>"."""
+    ma, _, m = str(d.get("tieng") or "").partition("|")
+    if ma and not any(x["ten"] == m and ma in x["tieng"] for x in T.cac_mo_hinh()):
+        loi("Không dùng được mô hình này. Hãy xem lại mục Cài đặt.")
+    g = tao_thu_muc(d.get("ten"))
+    if ma:
+        ghi_json(g / "MODEL/tieng.json", dict(ma=ma, mo_hinh=m))
+    return {"ten": g.name}
 
 
 async def nhan_file(rq, dich):
@@ -938,7 +984,7 @@ def chon_moc(ten: str, d: dict = Body()):
     g = thu_muc(ten); moc, _ = noi_model(g, d.get("moc"))
     if moc == "goc":
         loi("Hãy chọn một bản đã train.")
-    (g / "MODEL/chon.txt").write_text(moc); MAY.hang.put(("nap", (ten, moc))); return {}
+    (g / "MODEL/chon.txt").write_text(moc); return {}
 
 
 @app.get("/api/giong/{ten}/thu/{file}")
@@ -995,6 +1041,8 @@ def mo(d: dict = Body()):
         p = KQ / thu_muc(d["giong"]).name; p.mkdir(parents=True, exist_ok=True)
     elif cai == "phu_de":
         p = KQ / thu_muc(d["giong"]).name / "PHU_DE"; p.mkdir(parents=True, exist_ok=True)
+    elif cai == "mo_hinh":
+        p = T.KHO; p.mkdir(exist_ok=True)
     else:
         p = thu_muc(d["giong"]) / {"video": "VIDEO", "nhat_ky": "TIEN_DO/nhat_ky.txt"}[cai]
     if not p.exists():
@@ -1036,7 +1084,7 @@ def xuat(ten: str):
     m = thu_muc(ten) / "MODEL"; c = moc_chon(m.parent)
     if not c:
         loi("Giọng này chưa train xong nên chưa xuất được.")
-    return nen(tai_ve(f"Giong - {ten}.zip"), [(m / x, x) for x in ("mau.wav", "mau.txt", "chon.txt")] + [(p, f"{c}/{p.name}") for p in (m / c).iterdir()] + PT.de_xuat(m.parent), zipfile.ZIP_STORED)
+    return nen(tai_ve(f"Giong - {ten}.zip"), [(m / x, x) for x in ("mau.wav", "mau.txt", "chon.txt", "tieng.json") if (m / x).exists()] + [(p, f"{c}/{p.name}") for p in (m / c).iterdir()] + PT.de_xuat(m.parent), zipfile.ZIP_STORED)
 
 
 @app.put("/api/nhap/{ten}")
@@ -1052,7 +1100,7 @@ async def nhap(ten: str, rq: Request):
         with z:
             # chỉ lấy đúng các file của một giọng, bỏ qua mọi thứ khác trong zip
             n = {i.filename.replace("\\", "/"): i for i in z.infolist()}
-            n = {k: i for k, i in n.items() if re.fullmatch(r"mau\.(wav|txt)|chon\.txt|\d+/(checkpoint-\d+\.pt|model\.json|config\.json|tokens\.txt)", k) or PT.nhan_duoc(k)}
+            n = {k: i for k, i in n.items() if re.fullmatch(r"mau\.(wav|txt)|chon\.txt|tieng\.json|\d+/(checkpoint-\d+\.pt|model\.json|config\.json|tokens\.txt)", k) or PT.nhan_duoc(k)}
             if not {"mau.wav", "mau.txt", "chon.txt"} <= n.keys() or not any(k.endswith(".pt") for k in n):
                 loi("File này không phải giọng được xuất từ chương trình.")
             if sum(i.file_size for i in n.values()) > 5e9:
@@ -1095,11 +1143,122 @@ def ket_noi(d: dict = Body()):
     return {"chu": chu}
 
 
+# ---------- Bộ nhớ, đóng cửa sổ, tắt ----------
+class Canh:
+    """Đếm cửa sổ đang mở. Đóng hết cửa sổ: không có việc thì tắt sau 30 giây, đang có việc thì hỏi người dùng (hoi_tat.ps1)."""
+    so, goi, cho_hoi = 0, 0, False      # goi: số lệnh đang chạy dở (đang xuất giọng, nhận file...)
+
+    def __init__(self):
+        self.luc_dong = self.luc_ban = time.monotonic(); self.luc_ai = -1e9        # chưa có AI nào gọi
+
+    def viec(self):
+        return bool(MAY.dang_doc() or MAY.dang_lam or not MAY.hang.empty() or self.goi or PT.ban() or TRAIN.dang())
+
+    def chay(self):
+        while True:
+            time.sleep(2)
+            try:
+                nay = time.monotonic()
+                if self.so:
+                    continue
+                if self.viec():
+                    self.luc_ban = nay
+                    if self.cho_hoi and nay - self.luc_dong > 3 and MAY.dang_doc():
+                        self.cho_hoi = False; ps("hoi_tat.ps1")
+                    continue
+                cho_ai = max(1, CAI["nghi"] if CAI["nghi"] >= 0 else 5) * 60         # AI hay gọi vài lần liền nhau, tắt vội thì lần nào cũng phải mở lại
+                if nay - max(self.luc_dong, self.luc_ban) > 30 and nay - self.luc_ai > cho_ai:
+                    print("Khong con cua so va viec nao: tu tat", flush=True); thoat()
+            except Exception:
+                traceback.print_exc()
+
+
+CANH = Canh()
+
+
+def thoat(dung=False):
+    """dung: người dùng chọn dừng, lần sau mở lên thì hỏi có làm tiếp không. Không thì bài dở tự đọc tiếp khi mở lại."""
+    with MAY.khoa:          # giữ khóa tới lúc thoát để luồng đọc không ghi đè trạng thái
+        if dung:
+            for v in MAY.dang_doc():
+                MAY._cap_nhat(v, trang_thai="dung", tam=True)
+        for t in MAY.doi.tho:
+            t.tat()
+        subprocess.run(["pkill", "-9", "-P", str(os.getpid()), "ffmpeg"])
+        os._exit(0)
+
+
+@app.get("/api/cua_so")
+async def cua_so():
+    """Mỗi cửa sổ giữ một đường nối này. Đứt là cửa sổ đã đóng."""
+    async def nhip():
+        CANH.so += 1; CANH.cho_hoi = True
+        try:
+            while True:
+                yield ": \n\n"; await asyncio.sleep(2)
+        finally:
+            CANH.so -= 1; CANH.luc_dong = time.monotonic()
+    return StreamingResponse(nhip(), media_type="text/event-stream")
+
+
 @app.post("/api/tat")
-def tat():
+def tat(d: dict = Body({})):
+    """cach: "ngay" = dừng việc, lần sau làm tiếp; "xong" = làm cho xong rồi tự tắt (khi cửa sổ đã đóng); bỏ trống = tắt luôn, mở lại thì tự làm tiếp."""
+    if d.get("cach") == "xong":
+        CANH.cho_hoi = False; return {}
     if TRAIN.dang():
         loi("Đang tạo giọng, hãy tạm dừng trước khi tắt.", 409)
-    threading.Timer(0.5, lambda: os._exit(0)).start(); return {}
+    threading.Timer(0.5, thoat, [d.get("cach") == "ngay"]).start(); return {}
+
+
+@app.post("/api/nha")
+def nha():
+    if MAY.dang_lam:
+        loi("Máy đang đọc nên chưa gỡ được. Hãy bấm Dừng trước, hoặc chờ đọc xong máy tự gỡ.", 409)
+    MAY.hang.put(("nha", None)); return {}
+
+
+@app.post("/api/nhanh")
+def nhanh(d: dict = Body()):
+    """Thử chạy nhiều bản cùng lúc cho các việc đang xếp hàng."""
+    MAY.nhanh = bool(d.get("bat")); MAY.doi.do = None; return {}
+
+
+@app.post("/api/lam_tiep")
+def lam_tiep(d: dict = Body({})):
+    """Các bài người dùng đã dừng lúc tắt phần mềm. bo: để đó, không hỏi nữa (vẫn bấm Đọc tiếp từng bài được)."""
+    if not d.get("bo") and TRAIN.dang():
+        loi("Máy đang tạo giọng. Hãy tạm dừng việc đó rồi đọc.", 409)
+    for x in sorted((x for x in cac_bai() if x.get("tam")), key=lambda x: x["tao"] or 0):
+        if d.get("bo"):
+            MAY._cap_nhat(MAY.tim(x["ma"]), tam=False)
+        else:
+            doc_lai(x["ma"], {})
+    return {}
+
+
+@app.get("/api/cai_dat")
+def xem_cai_dat():
+    return dict(nghi=CAI["nghi"], nhanh=CAI["nhanh"], cac_nghi=NGHI, vram=CAI["vram"].get("vi", 0), khac=[{**m, "tieng": [[t, T.CAC_TIENG[t][0]] for t in m["tieng"]], "vram": CAI["vram"].get(m["ten"], 0)} for m in T.cac_mo_hinh()], kho=win(T.KHO), toc=CAI["toc"], mo_hinh=MAY.mo_hinh())
+
+
+@app.post("/api/cai_dat")
+def dat_cai_dat(d: dict = Body()):
+    if d.get("nghi") in NGHI:
+        luu_cai(nghi=d["nghi"])
+    if "nhanh" in d:
+        luu_cai(nhanh=bool(d["nhanh"]))
+    return xem_cai_dat()
+
+
+@app.get("/api/bo_nho")
+def bo_nho():
+    """Bộ nhớ card và RAM theo Windows, xem được cả khi chưa nạp mô hình."""
+    r = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", win(GOC / "he_thong/cua_so/bo_nho.ps1")], capture_output=True, cwd="/mnt/c", timeout=30)
+    try:
+        return json.loads(r.stdout.decode("utf-8", "ignore"))
+    except ValueError:
+        return {}
 
 
 PT = am_mau.PhongThu(app, MAY, SimpleNamespace(loi=loi, thu_muc=thu_muc, ghi_json=ghi_json, doc_json=doc_json, nhan_file=nhan_file, cac_moc=cac_moc, noi_model=noi_model,
@@ -1117,9 +1276,11 @@ if __name__ == "__main__":
         chuyen_ket_qua()
     except OSError:
         traceback.print_exc()
+    CAI.update(doc_json(CAC / "cai_dat.json") or {})
     # lệnh mở MCP nằm ở chỗ cố định, nên dời thư mục phần mềm đi đâu các AI agent vẫn gọi được
     (W / "mcp.sh").write_text(f'#!/bin/bash\nexport PYTHONDONTWRITEBYTECODE=1\nexec {W}/venv/bin/python "{MA}/mcp_giong.py"\n')
     threading.Thread(target=dat_mui_gio, daemon=True).start()
     threading.Thread(target=MAY.chay, daemon=True).start()
     threading.Thread(target=PT.lam_do, daemon=True).start()
+    threading.Thread(target=CANH.chay, daemon=True).start()
     uvicorn.run(app, host="127.0.0.1", port=CONG, log_level="warning")
