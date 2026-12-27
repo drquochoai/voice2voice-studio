@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice2Voice Studio</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="giao_dien.css">
+</head>
+<body>
+<header>
+  <div class="hieu"><img src="logo.svg" alt="" width="34" height="34"><b>Voice2Voice<small>STUDIO</small></b></div>
+  <nav role="tablist" aria-label="Các mục">
+    <button role="tab" id="tab-doc" aria-controls="doc" aria-selected="true">Đọc</button>
+    <button role="tab" id="tab-phude" aria-controls="phude" aria-selected="false">Phụ đề</button>
+    <button role="tab" id="tab-phong" aria-controls="phong" aria-selected="false">Phòng thu</button>
+    <button role="tab" id="tab-giong" aria-controls="giong" aria-selected="false">Giọng</button>
+    <button role="tab" id="tab-ai" aria-controls="ai" aria-selected="false">Kết nối AI</button>
+  </nav>
+  <span id="may" role="status"></span>
+</header>
+<div id="bao" role="alert" hidden></div>
+
+<main id="doc" role="tabpanel" aria-labelledby="tab-doc">
+  <section class="soan">
+    <label for="chu" class="an">Chữ cần đọc</label>
+    <textarea id="chu" placeholder="Dán hoặc gõ chữ cần đọc vào đây. Có thể kéo thả file .txt." spellcheck="false" autofocus></textarea>
+    <div class="thanh">
+      <label id="o-giong">Giọng <select id="chon-giong"></select></label>
+      <label id="o-ch" title="Cách đọc đã lưu trong Phòng thu">Cấu hình <select id="chon-ch"></select></label>
+      <div class="ba" role="radiogroup" aria-label="Tốc độ">
+        <label><input type="radio" name="td" value="0.9"><span>Chậm</span></label>
+        <label><input type="radio" name="td" value="1" checked><span>Vừa</span></label>
+        <label><input type="radio" name="td" value="1.12"><span>Nhanh</span></label>
+      </div>
+      <span id="dem"></span>
+      <button id="bat-doc" class="chinh" title="Ctrl + Enter">Đọc</button>
+    </div>
+  </section>
+  <section id="ket-qua" hidden>
+    <div class="dau"><h2 id="kq-ten"></h2><span id="kq-tt" role="status"></span>
+      <button id="kq-dung" hidden>Dừng</button><label id="o-kq-ch" hidden>Cấu hình <select id="kq-ch"></select></label><button id="kq-mo" hidden>Mở thư mục chứa file</button></div>
+    <progress id="kq-tien" max="1" hidden></progress>
+    <ol id="cau"></ol>
+  </section>
+  <section id="cu"><h2>Bài đã đọc</h2><ul id="lich-su"></ul></section>
+</main>
+
+<main id="phude" role="tabpanel" aria-labelledby="tab-phude" hidden>
+  <section class="the" id="pd-tren">
+    <div class="tha" id="pd-tha"><p><strong>Kéo file phụ đề vào đây, máy đọc thành âm thanh ngay.</strong></p>
+      <p class="nhat">Bỏ một lúc nhiều file hoặc cả thư mục. Nhận .srt .vtt .ass .ssa .sub .sbv .lrc .smi .ttml .dfxp</p>
+      <button id="pd-chon">Chọn file</button><button id="pd-chon-tm">Chọn cả thư mục</button></div>
+    <input type="file" id="f-pd" multiple accept=".srt,.vtt,.ass,.ssa,.sub,.sbv,.lrc,.smi,.sami,.ttml,.dfxp,.xml" hidden><input type="file" id="f-pd-tm" webkitdirectory hidden>
+    <div class="hang">
+      <label id="o-pd-giong">Giọng <select id="pd-giong"></select></label>
+      <label id="o-pd-ch" title="Cách đọc đã lưu trong Phòng thu">Cấu hình <select id="pd-ch"></select></label>
+      <label>Tốc độ <select id="pd-td"><option value="0.9">Chậm</option><option value="1" selected>Vừa</option><option value="1.12">Nhanh</option></select></label>
+      <label>Cách đọc <select id="pd-kieu"><option value="khop">Đúng giờ của phụ đề</option><option value="lien">Đọc liền, bỏ qua giờ</option></select></label>
+      <label id="o-pd-nhanh">Câu quá dài thì <select id="pd-nhanh"><option value="1">giữ tốc độ, chịu trễ</option><option value="1.3" selected>đọc nhanh tới 1,3 lần</option><option value="1.6">đọc nhanh tới 1,6 lần</option></select></label>
+    </div>
+  </section>
+  <div class="dau" id="pd-dau"><h2>Danh sách</h2><span id="pd-tt" role="status"></span><button id="pd-dung" hidden>Dừng tất cả</button><button id="pd-tiep" hidden>Đọc tiếp các file dở</button><button id="pd-mo">Mở thư mục kết quả</button></div>
+  <progress id="pd-tien" max="1" hidden></progress>
+  <div id="pd-ds"></div>
+  <p class="nhat">Cứ để máy chạy qua đêm: máy không tự ngủ khi còn file, file nào lỗi thì bỏ qua để làm file sau. Đóng cửa sổ này máy vẫn đọc. Nhớ cắm sạc và đừng gập máy.</p>
+  <details class="the"><summary>Chạy tự động bằng lệnh</summary>
+    <p>Kéo thả file hay thư mục lên biểu tượng <b>DOC_PHU_DE.bat</b> cũng được. File đã đọc rồi thì lần sau tự bỏ qua. Lệnh mẫu theo lựa chọn ở trên:</p>
+    <pre id="pd-lenh"></pre><button id="pd-chep">Chép lệnh</button>
+    <p class="nhat">Xong hết trả về mã 0, có file lỗi trả về mã 1. Có thể đặt lệnh này vào Task Scheduler của Windows để chạy theo giờ.</p>
+  </details>
+</main>
+
+<main id="phong" role="tabpanel" aria-labelledby="tab-phong" hidden>
+  <div class="the dau" id="pt-thanh">
+    <label id="o-pt-giong">Giọng <select id="pt-giong"></select></label>
+    <label>Cấu hình <select id="pt-ch"></select></label><span id="pt-doi" role="status"></span>
+    <button id="pt-hoan" title="Ctrl + Z">Hoàn tác</button><button id="pt-luu" class="chinh">Lưu</button><button id="pt-luu-moi">Lưu thành bản mới</button>
+    <button id="pt-md">Dùng làm mặc định</button><button id="pt-xoa">Xóa</button>
+  </div>
+  <div id="pt-luoi">
+    <div>
+      <section class="the"><h3>1. Âm mẫu cần giống</h3>
+        <div id="pt-mau" role="radiogroup" aria-label="Âm mẫu"></div>
+        <div class="hang"><button id="pt-thu-am">Thu âm</button><button id="pt-gui">Gửi file âm thanh</button><input type="file" id="f-mau" accept="audio/*,video/*" hidden><span id="pt-ghi" role="status"></span></div>
+        <p class="nhat">Tốt nhất là 15-60 giây, một người nói, không nhạc. Chỉ dùng giọng của người đã đồng ý.</p>
+        <div class="hang"><button id="pt-tu" class="chinh">Tự chỉnh cho giống</button><button id="pt-tu-dung" hidden>Dừng</button></div>
+        <progress id="pt-tu-tien" max="6" hidden></progress><p id="pt-tu-chu" role="status"></p>
+      </section>
+      <section class="the"><h3>2. Nghe và so sánh</h3>
+        <label for="pt-chu" class="an">Câu để nghe thử</label><textarea id="pt-chu" maxlength="600" spellcheck="false"></textarea>
+        <div class="hang"><button id="pt-doc" class="chinh">Đọc thử</button><button id="pt-loi-mau">Lấy lời của âm mẫu</button><span id="pt-tt" role="status"></span></div>
+        <div class="hang" id="pt-ab"><button data-ab="mau">Âm mẫu</button><button data-ab="tho">Chưa chỉnh âm</button><button data-ab="sau">Đã chỉnh âm</button></div>
+        <div id="pt-pho"></div>
+        <table id="pt-bang"></table>
+      </section>
+    </div>
+    <div id="pt-can"></div>
+  </div>
+</main>
+
+<main id="giong" role="tabpanel" aria-labelledby="tab-giong" hidden>
+  <div class="dau"><h2>Giọng của bạn</h2><button id="nhap">Nhận giọng từ file zip</button><button id="tao" class="chinh">Tạo giọng mới</button></div>
+  <div id="ds-giong"></div>
+  <input type="file" id="f-zip" accept=".zip" hidden><input type="file" id="f-video" multiple hidden>
+  <p class="nhat">Ai có file giọng là đọc được mọi điều bằng giọng đó. Chỉ gửi cho người bạn tin, chỉ tạo giọng của người đã đồng ý, và nên ghi rõ “giọng đọc AI” khi đăng.</p>
+</main>
+
+<main id="ai" role="tabpanel" aria-labelledby="tab-ai" hidden>
+  <h2>Để AI tự tạo giọng đọc và ghép vào video</h2>
+  <p>Kết nối một lần, sau đó chỉ cần nhắn cho AI, ví dụ:</p>
+  <blockquote>Dùng voice2voice, đọc file kịch bản này rồi lồng tiếng vào D:\Video\ca-mo.mp4, giữ tiếng gốc nhỏ 15%.</blockquote>
+  <div class="hang"><button class="chinh" data-app="claude">Kết nối Claude Code</button><button class="chinh" data-app="codex">Kết nối Codex</button><span id="kn" role="status"></span></div>
+  <h3>Ứng dụng khác (Cursor, Claude Desktop...)</h3>
+  <p>Chép đoạn này vào phần cài đặt MCP của ứng dụng đó:</p>
+  <pre id="ma-mcp">{
+  "mcpServers": {
+    "voice2voice": {
+      "command": "wsl.exe",
+      "args": ["-d", "Ubuntu-24.04", "-u", "root", "--exec", "bash", "/root/giong/mcp.sh"]
+    }
+  }
+}</pre>
+  <button id="chep">Chép</button>
+  <h3>Phần mềm</h3>
+  <p>Voice2Voice Studio, phiên bản <b id="ban"></b>. Dr. Tran Quoc Hoai. <a href="https://github.com/drquochoai/voice2voice-studio/releases/latest" target="_blank" rel="noopener">Tải bản mới, báo lỗi</a></p>
+  <div class="hang"><button id="dong-goi">Đóng gói phần mềm cho người khác</button><button id="tat">Tắt hẳn phần mềm</button></div>
+  <p class="nhat">Bản đóng gói không kèm giọng hay video của ai. Đóng cửa sổ thì phần mềm vẫn chờ sẵn ở nền để lần sau mở ra dùng được ngay; “Tắt hẳn” sẽ trả lại bộ nhớ.</p>
+</main>
+
+<footer id="phat" hidden>
+  <button id="p-nut" class="tron" aria-label="Phát" title="Phát"></button><button id="p-dung" class="tron vuong" aria-label="Dừng" title="Dừng"></button>
+  <span id="p-ten"></span><span id="p-gio">0:00</span><input type="range" id="p-keo" min="0" max="1" step="0.01" value="0" aria-label="Vị trí nghe"><span id="p-dai">0:00</span>
+  <audio id="am" preload="auto"></audio>
+</footer>
+
+<dialog id="hop"><form method="dialog"><p id="hop-chu"></p><input id="hop-o" maxlength="40" autocomplete="off">
+  <div class="hang"><button value="" formnovalidate>Bỏ qua</button><button value="ok" class="chinh" id="hop-ok">Đồng ý</button></div></form></dialog>
+<script src="giao_dien.js"></script><script src="phu_de.js"></script><script src="phong_thu.js"></script>
+</body></html>

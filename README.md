@@ -1,0 +1,111 @@
+<p align="center">
+<picture><source media="(prefers-color-scheme: dark)" srcset="hinh/logo-toi.svg"><img src="hinh/logo-sang.svg" alt="Voice2Voice Studio" width="420"></picture>
+</p>
+<p align="center"><b>Giọng nói của bạn – AI của bạn – Máy tính của bạn.</b><br>
+<i>Your Voice. Your AI. Your Computer.</i><br>
+AI Voice Cloning · Text-to-Speech · Video Dubbing</p>
+
+Đưa cho máy vài file ghi âm giọng bạn. Máy học giọng đó, rồi đọc bất cứ thứ gì bạn muốn bằng **giọng của chính bạn**: bài viết, phụ đề phim, lời thuyết minh video. Mọi thứ chạy ngay trên máy tính của bạn, không gửi giọng đi đâu, không tốn phí hằng tháng.
+
+*Clone your own voice on your own Windows PC, then use it to read text, subtitles and video voice-overs in Vietnamese. Runs locally after the first download.*
+
+![Màn hình đọc văn bản](hinh/man-hinh.png)
+
+## Cài đặt
+
+1. Vào trang **[tải về](../../releases/latest)**, tải file `voice2voice-studio-v….zip`.
+2. Bấm chuột phải vào file, chọn **Extract All**, chọn ổ còn trống nhiều (ví dụ ổ D).
+3. Mở thư mục vừa giải nén, bấm đúp **`BAM_VAO_DAY.bat`**.
+
+Máy tự cài hết phần còn lại. Trong lúc đó:
+
+- Hiện "Windows protected your PC": bấm **More info**, rồi **Run anyway**.
+- Windows hỏi quyền: bấm **Yes**.
+- Máy có thể xin khởi động lại một lần. Đăng nhập lại là tự cài tiếp.
+- Lần đầu tải khoảng **15 GB**, chỉ một lần. Mất mạng hay mất điện thì mở lại, phần đã tải được dùng lại.
+
+### Máy cần gì?
+
+| | |
+|---|---|
+| Windows | 10 (bản 2004 trở lên) hoặc 11, chip Intel hoặc AMD |
+| Ổ C còn trống | khoảng 30 GB |
+| Để **đọc** | máy nào cũng được, nhưng không có card đồ họa phù hợp thì chậm |
+| Để **tạo giọng mới** | card NVIDIA, hoặc AMD Radeon 8060S / 8050S / 8040S |
+
+Phần mềm được làm và thử trên máy AMD Radeon 8060S. Máy dùng card NVIDIA có sẵn đường cài riêng nhưng **chưa được thử trên máy thật**; nếu bạn dùng, xin báo kết quả ở mục [Issues](../../issues).
+
+## Tạo giọng của bạn
+
+1. Cắm sạc. Vào mục **Giọng**, bấm **Tạo giọng mới**, đặt tên.
+2. Kéo file ghi âm, video hoặc cả thư mục vào. Loại file nào cũng được (mp3, m4a, wav, wma, mp4, mkv…). Chỉ dùng file có **một người nói, không nhạc nền**.
+3. Bấm **Bắt đầu tạo giọng** rồi để máy tự chạy vài giờ.
+4. Xong thì nghe thử từng bản, bấm **Dùng bản này** ở bản giống nhất.
+
+**Bao nhiêu là đủ?** Khoảng **1 giờ 40 phút ghi âm**, vì chỉ chừng 60% là giọng rõ dùng được. Thanh báo trên màn hình cho biết đã đủ chưa.
+
+**Chọn mức nào?** Cứ để **Vừa**. Chúng tôi đo trên một giọng thật: mức Nhanh (1000 bước) đã đạt khoảng 3/4 mức cải thiện của mức Kỹ (3000 bước), mức Vừa (1500 bước) đạt khoảng 4/5. Tai rất khó nhận ra khác biệt.
+
+## Dùng hằng ngày
+
+- **Đọc:** dán chữ, bấm **Đọc**. Câu nào chưa ưng thì đọc lại hoặc sửa riêng câu đó.
+- **Phụ đề:** kéo vào một file, hàng trăm file hoặc cả thư mục `.srt .vtt .ass .ssa .sub .sbv .lrc .smi .ttml .dfxp`. Âm thanh khớp đúng giờ của phim. Cắm sạc rồi để máy chạy qua đêm.
+- **Phòng thu:** chỉnh cho giống giọng thật hơn, nghe so sánh từng bản.
+- **Kết nối AI:** để Claude Code, Codex hoặc ứng dụng AI khác tự lồng tiếng video cho bạn.
+
+Mọi âm thanh đều bật, tắt ở thanh dưới cùng. Kết quả nằm trong `KET_QUA\<tên giọng>`, mỗi bài một thư mục.
+
+Hướng dẫn đầy đủ: mở file **`HUONG_DAN.html`** trong thư mục phần mềm.
+
+### Chạy tự động
+
+```bat
+DOC_PHU_DE.bat "D:\Phu de" -Giong "Tên giọng" -Ra "D:\Am thanh"
+```
+
+Chạy lại thì file đã đọc được bỏ qua. Mã trả về: `0` xong hết, `1` có file lỗi, `2` không chạy được.
+
+### Cho ứng dụng AI (MCP)
+
+Bấm nút trong mục **Kết nối AI**, hoặc tự thêm:
+
+```json
+{
+  "mcpServers": {
+    "voice2voice": {
+      "command": "wsl.exe",
+      "args": ["-d", "Ubuntu-24.04", "-u", "root", "--exec", "bash", "/root/giong/mcp.sh"]
+    }
+  }
+}
+```
+
+## Bị lỗi?
+
+**Bấm đúp `SUA_LOI.bat`.** Máy tự kiểm tra Windows, Ubuntu, phần đã cài, rồi tự cài bù phần thiếu. Giọng và bài đã đọc không bị đụng tới.
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| Bấm đúp mà báo chưa giải nén | Bấm chuột phải vào file zip, chọn **Extract All** |
+| Báo máy đang tắt ảo hóa | Vào BIOS bật **Virtualization** (Intel VT-x hoặc AMD SVM). Người bán máy có thể làm giúp |
+| Báo ổ đĩa không đủ | Dọn ổ C cho trống khoảng 30 GB |
+| Đang cài thì đứt mạng | Bấm **Thử lại**. Máy tải tiếp, không tải lại từ đầu |
+| Laptop đọc chậm hẳn | Cắm sạc. Chạy pin thì card đồ họa chậm khoảng 4 lần |
+| Mất điện khi đang đọc | Mở lại phần mềm, máy đọc tiếp |
+| Mất điện khi đang tạo giọng | Đăng nhập Windows là máy tự làm tiếp |
+
+Vẫn chưa được thì gửi file `BAO_LOI.txt` (do `SUA_LOI.bat` tạo ra) ở mục [Issues](../../issues).
+
+## Lên bản mới
+
+Tải zip mới, giải nén rồi chép đè lên thư mục cũ. Đừng xóa `CAC_GIONG` (giọng) và `KET_QUA` (bài đã đọc). Sau đó vào **Kết nối AI**, bấm **Tắt hẳn phần mềm** rồi mở lại. Phiên bản đánh số 1, 2, 3…, số lớn hơn là mới hơn.
+
+## Dùng cho đúng
+
+Chỉ tạo giọng của **chính bạn hoặc người đã đồng ý**. Khi đăng, nên ghi rõ "giọng đọc AI". Nghe lại kỹ tên thuốc, liều lượng và con số trước khi dùng.
+
+## Giấy phép
+
+Mã của phần mềm này: [MIT](LICENSE-MIT) hoặc [Apache-2.0](LICENSE-APACHE), tùy bạn chọn. Các phần sau không nằm trong kho mà được tải về lúc cài, theo giấy phép riêng của từng nơi: [ViZipVoice](https://github.com/iamdinhthuan/ViZipvoice), [mô hình tiếng Việt](https://huggingface.co/contextboxai/ViZipvoice), [Vocos](https://huggingface.co/charactr/vocos-mel-24khz), [Whisper large-v3](https://huggingface.co/Systran/faster-whisper-large-v3).
+
+Nhà phát triển: **Dr. Tran Quoc Hoai**. Người sửa mã đọc [he_thong/CAU_TRUC.md](he_thong/CAU_TRUC.md).

@@ -1,0 +1,45 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><title>Hướng dẫn Voice2Voice Studio</title>
+<style>:root{color-scheme:light dark}body{font:18px/1.6 "Segoe UI",sans-serif;max-width:760px;margin:40px auto;padding:0 20px}h2{margin-top:36px}code{background:#8883;padding:2px 6px;border-radius:4px}</style>
+<h1>Voice2Voice Studio</h1>
+<p>Giọng nói của bạn – AI của bạn – Máy tính của bạn.</p>
+<p>Bấm đúp <code>BAM_VAO_DAY</code>. Nếu hiện “Windows protected your PC”, bấm <b>More info</b> rồi <b>Run anyway</b>. Lần đầu máy tự cài (tải khoảng 15 GB).</p>
+<h2>Đọc một bài</h2><ol>
+<li>Dán chữ vào khung, bấm <b>Đọc</b> (hoặc Ctrl + Enter). Máy vừa đọc vừa phát, không cần chờ hết bài.</li>
+<li>Bấm vào câu nào thì nghe từ câu đó.</li>
+<li>Câu nào chưa ưng: bấm <b>Đọc lại</b> để máy đọc cách khác, hoặc <b>Sửa</b> để đổi chữ. Chỉ câu đó được làm lại.</li>
+<li>Bấm <b>Mở thư mục chứa file</b> để lấy file <code>.mp3</code>, <code>.wav</code> và phụ đề <code>.srt</code>.</li></ol>
+<p>Mọi âm thanh đều nằm ở <b>thanh nghe dưới cùng</b>: tạm ngừng, dừng hẳn, kéo tới lui. Phím cách cũng tạm ngừng và phát tiếp.</p>
+<h2>Đọc phụ đề (mục Phụ đề)</h2><ol>
+<li>Kéo một file, nhiều file hoặc cả thư mục phụ đề vào khung. Nhận <code>.srt .vtt .ass .ssa .sub .sbv .lrc .smi .ttml .dfxp</code>.</li>
+<li><b>Đúng giờ của phụ đề</b>: âm thanh khớp với phim. <b>Đọc liền</b>: đọc một mạch, bỏ qua giờ.</li>
+<li>Muốn treo máy qua đêm: cắm sạc, đừng gập máy. Máy không tự ngủ khi còn file. File lỗi được bỏ qua để làm file sau.</li></ol>
+<p><b>Chạy tự động:</b> kéo thả file hoặc thư mục lên <code>DOC_PHU_DE.bat</code>, hoặc gõ lệnh:</p>
+<p><code>DOC_PHU_DE.bat "D:\Phu de" -Giong "Tên giọng" -Ra "D:\Am thanh"</code></p>
+<p>Chạy lại thì file đã đọc được bỏ qua. Bấm đúp <code>DOC_PHU_DE.bat</code> để xem mọi lựa chọn. Mục Phụ đề có sẵn lệnh mẫu để chép.</p>
+<h2>File nằm ở đâu</h2>
+<p><code>KET_QUA\&lt;tên giọng&gt;\VAN_BAN\&lt;tên bài&gt;</code>: mỗi bài một thư mục.<br><code>KET_QUA\&lt;tên giọng&gt;\PHU_DE\&lt;ngày giờ&gt;</code>: mỗi lần thả phụ đề một thư mục, file <code>.wav</code> để riêng trong <code>WAV</code>.</p>
+<h2>Chỉnh cho giống giọng thật (mục Phòng thu)</h2><ol>
+<li>Chọn âm mẫu muốn giống: <b>Giọng gốc lúc train</b> có sẵn, hoặc bấm <b>Thu âm</b>, <b>Gửi file âm thanh</b> (tốt nhất 15-60 giây, một người nói, không nhạc).</li>
+<li>Bấm <b>Tự chỉnh cho giống</b>. Máy tự chọn câu mẫu, tốc độ, cao độ, màu âm và độ to.</li>
+<li>Bấm <b>Đọc thử</b>, rồi bấm qua lại <b>Âm mẫu</b>, <b>Chưa chỉnh âm</b>, <b>Đã chỉnh âm</b> để so bằng tai. Chưa ưng thì kéo các thanh chỉnh; kéo sai thì bấm <b>Hoàn tác</b>.</li>
+<li>Bấm <b>Lưu thành bản mới</b> và đặt tên. Lần sau chọn lại ở ô <b>Cấu hình</b>. Muốn bài nào cũng dùng thì bấm <b>Dùng làm mặc định</b>.</li></ol>
+<p>Bài đã đọc xong vẫn đổi được cấu hình, ngay tại bài đó.</p>
+<h2>Tạo giọng mới (làm một lần)</h2><ol>
+<li>Cắm sạc. Sang mục <b>Giọng</b>, bấm <b>Tạo giọng mới</b>, đặt tên.</li>
+<li>Kéo video, file âm thanh hoặc cả thư mục vào khung. Chỉ dùng file có <b>một người nói</b>, không nhạc nền.</li>
+<li>Xem thanh báo đã đủ chưa. Khoảng <b>1 giờ 40 phút ghi âm</b> là vừa, vì chỉ chừng 60% là giọng rõ dùng được.</li>
+<li>Mức train cứ để <b>Vừa</b>. Mức Kỹ lâu gấp đôi mà tai khó nhận ra khác biệt.</li>
+<li>Bấm <b>Bắt đầu tạo giọng</b> rồi để máy tự chạy vài giờ. Có thể đóng cửa sổ.</li>
+<li>Xong thì nghe thử từng bản và bấm <b>Dùng bản này</b> ở bản giống nhất.</li></ol>
+<h2>Để AI tự lồng tiếng video</h2><ol>
+<li>Sang mục <b>Kết nối AI</b>, bấm <b>Kết nối Claude Code</b> hoặc <b>Kết nối Codex</b>, rồi mở lại ứng dụng đó.</li>
+<li>Nhắn cho AI, ví dụ: “Dùng voice2voice, lồng tiếng kịch bản này vào <code>D:\Video\ca-mo.mp4</code>”. Video gốc được giữ nguyên, AI tạo ra một file mới.</li></ol>
+<h2>Hỏi nhanh</h2>
+<p><b>Mất điện hoặc tắt máy giữa chừng?</b> Bài đang đọc: mở lại phần mềm là đọc tiếp. Đang tạo giọng: đăng nhập Windows là máy tự làm tiếp từ chỗ dở.</p>
+<p><b>Cần máy để làm việc khác?</b> Đang tạo giọng thì bấm <b>Tạm dừng</b>, lúc rảnh bấm <b>Chạy tiếp</b>. Muốn lấy lại bộ nhớ thì vào <b>Kết nối AI</b>, bấm <b>Tắt hẳn phần mềm</b>.</p>
+<p><b>Muốn dùng file ghi âm khác?</b> Tạo một giọng mới. Giọng cũ vẫn còn.</p>
+<p><b>Sao lưu?</b> Chép hai thư mục <code>CAC_GIONG</code> và <code>KET_QUA</code> sang ổ cứng ngoài.</p>
+<p><b>Đưa cho người khác?</b> <b>Đóng gói phần mềm</b> (mục Kết nối AI) không kèm giọng. <b>Xuất ra file zip</b> (mục Giọng) là gửi cả giọng.</p>
+<p><b>Máy nào tạo giọng được?</b> Máy có card NVIDIA hoặc AMD Radeon 8060S/8050S/8040S. Máy khác vẫn đọc được, nhưng chậm.</p>
+<p><b>Phần mềm bị lỗi?</b> Bấm đúp <code>SUA_LOI.bat</code>. Máy tự kiểm tra và sửa, không đụng tới giọng hay bài đã đọc. Vẫn lỗi thì gửi file <code>BAO_LOI.txt</code> vừa hiện ra ở <a href="https://github.com/drquochoai/voice2voice-studio/issues">trang báo lỗi</a>.</p>
+<p>Chỉ tạo giọng của người đã đồng ý. Nên ghi rõ “giọng đọc AI” khi đăng, và nghe lại kỹ tên thuốc, liều lượng.</p></html>

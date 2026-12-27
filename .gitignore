@@ -1,0 +1,21 @@
+# Chỉ đăng mã. Mọi thứ khác (giọng, bài đọc, video, nhật ký) mặc định KHÔNG được đăng.
+/*
+!/.gitignore
+!/.gitattributes
+!/.github/
+!/README.md
+!/LICENSE-MIT
+!/LICENSE-APACHE
+!/VERSION
+!/HUONG_DAN.html
+!/BAM_VAO_DAY.bat
+!/DOC_PHU_DE.bat
+!/SUA_LOI.bat
+!/DANG_GITHUB.bat
+!/hinh/
+!/he_thong/
+/he_thong/ban_cu/
+__pycache__/
+*.pyc
+*.txt
+!/he_thong/linux/phien_ban.txt
