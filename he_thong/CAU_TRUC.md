@@ -88,7 +88,7 @@ Mỗi file là một bài `loai: "phu_de"` trong `TIEN_DO/doc`. `phu_de.gom` n�
 `tai_link.py` dùng yt-dlp trong `/root/giong/yt`, cài khi dùng lần đầu, tự cập nhật sau 7 ngày hoặc khi tải lỗi. Cố ý không khóa phiên bản: YouTube đổi luôn. Chỉ nhận link của các trang trong `TRANG`, để link lạ không trỏ được vào mạng nội bộ. Việc dở ở `TIEN_DO/link.json`.
 
 ## API chuẩn OpenAI
-`api_openai.py`: `/v1/audio/speech`, `/v1/audio/voices`, `/v1/models`. Chưa đặt khóa: chương trình trên máy gọi được, trang web thì không. Đã đặt khóa: ai gọi cũng phải có khóa, trang web và Docker có khóa thì gọi được. Khóa chỉ mở `/v1`, không mở `/api`.
+`api_openai.py`: `/v1/audio/speech`, `/v1/audio/voices`, `/v1/audio/config`, `/v1/models`. Thêm tùy chọn cho `/v1/audio/speech` thì khai vào `TUY_CHON`, 61s-short-studio tự vẽ ô chọn theo đó. Chưa đặt khóa: chương trình trên máy gọi được, trang web thì không. Đã đặt khóa: ai gọi cũng phải có khóa, trang web và Docker có khóa thì gọi được. Khóa chỉ mở `/v1`, không mở `/api`.
 `input` có dòng giờ kiểu SRT/VTT thì đi đường `_srt`: dùng chung `_tach_doan` và `_khop_gio` với tab Phụ đề, thêm `giu_moc`. Chỉ nối khung khi khung trước không kết thúc bằng dấu câu (kể cả dấu phẩy), vì hình của bên gọi chạy theo mốc; câu đã nối mà đọc xong sớm thì đọc chậm lại, tối đa 0,85 lần. Mặc định trả wav vì mp3 chèn lặng ở đầu. Bên gọi ngắt thì dừng đọc.
 
 ## Mức train

@@ -1,4 +1,5 @@
 """API đọc chữ theo chuẩn OpenAI, để phần mềm khác trên máy này gọi: /v1/models, /v1/audio/voices, /v1/audio/speech.
+/v1/audio/config (ngoài chuẩn) tự giới thiệu: giọng, cấu hình, cách gửi nên dùng và các tùy chọn, để bên gọi tự vẽ ô chọn.
 Bài gọi qua đây chen trước các bài đang xếp hàng và không lưu vào "Bài đã đọc". Đọc xong câu nào gửi câu đó, nên bên gọi nghe được ngay.
 "input" là nội dung file SRT/VTT thì đọc khớp từng mốc giờ và trả về một file dài đúng bằng phụ đề (61s-short-studio gọi kiểu này).
 Khóa API và lựa chọn "luôn sẵn sàng" nằm ở W/api.json (chỉ root đọc được)."""
@@ -21,6 +22,11 @@ GIONG_OPENAI = {"", "default", "alloy", "ash", "ballad", "cedar", "coral", "echo
 DANG = {"mp3": ("audio/mpeg", ["-b:a", "160k", "-write_xing", "0", "-f", "mp3"]), "opus": ("audio/ogg", ["-c:a", "libopus", "-b:a", "64k", "-f", "ogg"]),
         "aac": ("audio/aac", ["-c:a", "aac", "-b:a", "160k", "-f", "adts"]), "flac": ("audio/flac", ["-f", "flac"]), "wav": ("audio/wav", None), "pcm": ("audio/pcm", None)}
 TOI_DA_CHU, TOI_DA_CHO = 100_000, 40
+# Thêm tùy chọn mới cho /v1/audio/speech thì khai ở đây, phần mềm gọi tự hiện ra. "for": chỉ có tác dụng với kiểu gửi đó
+TUY_CHON = [dict(name="speed", type="number", min=0.6, max=1.5, step=0.05, default=1.0, label="Tốc độ đọc", help="1 là tốc độ tự nhiên của giọng"),
+            dict(name="max_speed", type="number", min=1.0, max=2.0, step=0.1, default=1.3, label="Đọc nhanh tối đa", help="Khi câu dài hơn chỗ trống của nó", **{"for": "srt"}),
+            dict(name="merge_cues", type="boolean", default=True, label="Nối câu bị cắt giữa chừng", help="Nghe liền mạch hơn; tắt đi thì dòng nào cũng đúng mốc", **{"for": "srt"}),
+            dict(name="response_format", type="select", options=list(DANG), default="wav", label="Loại file âm thanh", help="wav đúng mốc giờ nhất")]
 
 
 def cai():
@@ -52,10 +58,18 @@ class Api:
         def models():
             return {"object": "list", "data": [{"id": x, "object": "model", "created": 0, "owned_by": "local"} for x in (MODEL, "tts-1", "tts-1-hd", "gpt-4o-mini-tts")]}
 
+        def cac_giong():
+            ds = [g for g in sorted(H.CAC.glob("*")) if H.TEN.match(g.name) and (g / "MODEL/mau.txt").exists()]; md = H.gan_nhat()
+            return [{"id": g.name, "name": g.name, "language": T.cua(g)[0], "default": bool(md and md.name == g.name), "presets": H.PT().ten_cau_hinh(g), "default_preset": H.PT()._mac_dinh(g)} for g in ds]
+
         @app.get("/v1/audio/voices")
         def voices():
-            ds = [g for g in sorted(H.CAC.glob("*")) if H.TEN.match(g.name) and (g / "MODEL/mau.txt").exists()]; md = H.gan_nhat()
-            return {"voices": [{"id": g.name, "name": g.name, "language": T.cua(g)[0], "default": bool(md and md.name == g.name), "presets": H.PT().ten_cau_hinh(g)} for g in ds]}
+            return {"voices": cac_giong()}
+
+        @app.get("/v1/audio/config")
+        def cau_hinh():
+            return {"object": "audio.config", "app": "Voice2Voice Studio", "version": H.BAN, "endpoint": "/audio/speech", "inputs": ["text", "srt", "vtt"], "preset_separator": "|",
+                    "recommended": {"model": MODEL, "send_mode": "srt", "response_format": "wav"}, "models": [MODEL], "voices": cac_giong(), "options": TUY_CHON}
 
         @app.post("/v1/audio/speech")
         async def speech(rq: Request):

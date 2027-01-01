@@ -216,7 +216,7 @@
     <div class="chon-train"><label>Khi đóng cửa sổ thì <select id="api-luon"><option value="">tắt luôn cả API (nên dùng)</option><option value="1">API vẫn chạy, và tự mở cùng Windows</option></select>
       <small>Mô hình vẫn tự gỡ khi rảnh, lúc chờ chỉ tốn ít RAM.</small></label></div>
     <p>Gửi chữ thường thì đọc liền một mạch. Gửi cả nội dung file <b>SRT</b> vào ô <code>input</code> thì máy đọc khớp từng mốc giờ và trả về một file dài bằng phụ đề.</p>
-    <p><b>Dùng với 61s-short-studio:</b> mở Cài đặt (F2), phần Giọng đọc. Dán địa chỉ ở trên, chép một tên giọng vào ô Giọng, chọn cách gửi SRT, rồi bấm Thử giọng.</p>
+    <p><b>Dùng với 61s-short-studio:</b> mở phần mềm này trước, rồi bên kia mở Cài đặt (F2). Nó tự tìm ra địa chỉ, danh sách giọng và cấu hình Phòng thu; bạn chỉ chọn rồi bấm Thử giọng. Nếu đã đặt khóa API thì dán khóa vào.</p>
     <h4>Mẫu Python</h4><pre id="api-py"></pre><button data-chep="api-py">Chép</button>
     <h4>Mẫu dòng lệnh</h4><pre id="api-curl"></pre><button data-chep="api-curl">Chép</button>
     <p class="nhat">Nhận mp3, wav, opus, aac, flac, pcm. Muốn dùng một cấu hình của Phòng thu thì ghi voice là “Tên giọng|Tên cấu hình”. Trang web và Docker phải có khóa mới gọi được.</p>

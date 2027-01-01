@@ -1497,7 +1497,7 @@ SUA = sua_giong.SuaGiong(app, SimpleNamespace(loi=loi, thu_muc=thu_muc, ghi_json
                                               CAC=CAC, KQ=KQ, GOC=GOC, TEN=TEN, TRAIN=TRAIN, MAY=MAY, BUOC=BUOC, CO_TIENG=CO_TIENG, TAI=lambda: TAI, PT=lambda: PT))
 DA = du_an.DuAn(app, MAY, SimpleNamespace(loi=loi, thu_muc=thu_muc, ghi_json=ghi_json, doc_json=doc_json, chua_trung=chua_trung, ten_sach=ten_sach, nhan_file=nhan_file, ghi_srt=ghi_srt, win=win, nix=nix, gan_nhat=giong_gan_nhat,
                                           dung_bai=dung_bai, bo_bai=bo_bai, doc_lai=doc_lai, nhan_giong=lambda p: nhan_chung(dict(giong=p["giong"], cau_hinh=p["cau_hinh"])), GOC=GOC, TRAIN=TRAIN))
-API = api_openai.Api(app, MAY, SimpleNamespace(loi=loi, nhan_chung=nhan_chung, noi_model=noi_model, gan_nhat=giong_gan_nhat, ten_cu=lambda t: sua_giong.theo_ten_cu(SUA.H, t), win=win, CAC=CAC, GOC=GOC, TEN=TEN, PT=lambda: PT))
+API = api_openai.Api(app, MAY, SimpleNamespace(loi=loi, nhan_chung=nhan_chung, noi_model=noi_model, gan_nhat=giong_gan_nhat, ten_cu=lambda t: sua_giong.theo_ten_cu(SUA.H, t), win=win, CAC=CAC, GOC=GOC, BAN=BAN, TEN=TEN, PT=lambda: PT))
 app.mount("/", StaticFiles(directory=GOC / "he_thong/web", html=True))
 
 if __name__ == "__main__":

@@ -113,9 +113,9 @@ client.audio.speech.create(model="tts-1", voice="Tên giọng", input="Xin chào
 - `max_speed`: mức đọc nhanh tối đa, từ 1 đến 2.
 - `merge_cues: false`: đọc rời từng khung. Mặc định, khung bị cắt ngang giữa câu (không có dấu câu ở cuối) được đọc liền với khung sau cho tự nhiên, nên khung sau có thể vào sớm hơn mốc.
 
-Trả lời có kèm `X-Audio-Duration` (số giây) và `X-Late-Cues` (số câu vào trễ hơn 0,3 giây). [61s-short-studio](https://github.com/drquochoai/61s-short-studio) dùng được ngay: nhập địa chỉ trên vào phần Giọng đọc, chọn cách gửi SRT.
+Trả lời có kèm `X-Audio-Duration` (số giây) và `X-Late-Cues` (số câu vào trễ hơn 0,3 giây). [61s-short-studio](https://github.com/drquochoai/61s-short-studio) tự tìm ra API này, tự lấy danh sách giọng, cấu hình Phòng thu và các tùy chọn để người dùng chọn.
 
-Có `/v1/audio/speech` (mp3, wav, opus, aac, flac, pcm), `/v1/audio/voices`, `/v1/models`. Chỉ máy này gọi được. Khóa API và lựa chọn để API luôn chạy nằm trong **Cài đặt**, mục **API**.
+Có `/v1/audio/speech` (mp3, wav, opus, aac, flac, pcm), `/v1/audio/voices`, `/v1/audio/config`, `/v1/models`. `/v1/audio/config` cho phần mềm khác biết API cần gì: các giọng, cấu hình của từng giọng, và mỗi tùy chọn có những mức nào. Chỉ máy này gọi được. Khóa API và lựa chọn để API luôn chạy nằm trong **Cài đặt**, mục **API**.
 
 ## Tiếng khác
 
