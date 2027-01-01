@@ -27,7 +27,7 @@ const themMoHinh = lam(async ds => {
   try {
     for (const [i, f] of hop.entries()) await gui(`/api/mo_hinh/${encodeURIComponent(f.name)}${i ? "" : "?dau=1"}`, f, t => { $("cd-chep").textContent = `Đang chép ${f.name}: ${Math.round(t * 100)}%`; });
     $("cd-chep").textContent = "Đang kiểm tra..."; const r = await goi("/api/mo_hinh", {}); await napCD();
-    bao(r.co ? "Mô hình này có sẵn rồi, dùng được ngay." : "Đã thêm mô hình. Sang mục Giọng, bấm “Tạo giọng mới” để dùng.");
+    bao(r.co ? "Mô hình này có sẵn rồi, dùng được ngay." : "Đã thêm mô hình. Sang mục Tạo giọng để tạo giọng tiếng đó.");
   } finally { o.classList.remove("ban"); $("cd-chon").disabled = false; $("cd-chep").textContent = ""; }
 });
 $("cd-chon").onclick = () => $("f-mh").click();
@@ -63,8 +63,8 @@ $("dd-bo").onclick = lam(async () => { await goi("/api/lam_tiep", { bo: true });
 $("tat").onclick = lam(async () => {
   let cach = "";
   if (TT.train) throw new Error("Đang tạo giọng, hãy tạm dừng trước khi tắt.");
-  if (TT.so_bai) {
-    const o = $("hop-tat"); $("ht-chu").textContent = `Máy đang đọc dở, còn ${TT.so_bai} bài${TT.con_lai >= 60 ? `, khoảng ${gioPhut(TT.con_lai)} nữa` : ""}. Bạn muốn làm gì?`; o.returnValue = ""; o.showModal();
+  if (TT.so_bai || TT.du_an) {
+    const o = $("hop-tat"); $("ht-chu").textContent = TT.du_an ? "Máy đang lồng tiếng dở. Bạn muốn làm gì?" : `Máy đang đọc dở, còn ${TT.so_bai} bài${TT.con_lai >= 60 ? `, khoảng ${gioPhut(TT.con_lai)} nữa` : ""}. Bạn muốn làm gì?`; o.returnValue = ""; o.showModal();
     cach = await new Promise(ok => o.addEventListener("close", () => ok(o.returnValue), { once: true })); if (!cach) return;
   }
   await goi("/api/tat", { cach }); window.close();

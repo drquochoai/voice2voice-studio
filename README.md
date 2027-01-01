@@ -37,19 +37,29 @@ Phần mềm được làm và thử trên máy AMD Radeon 8060S. Máy dùng car
 
 ## Tạo giọng của bạn
 
-1. Cắm sạc. Vào mục **Giọng**, bấm **Tạo giọng mới**, đặt tên.
+**Nhanh nhất, từ link:** cắm sạc, vào mục **Tạo giọng**, bấm **Tạo giọng từ link YouTube**, dán link kênh hoặc các video của bạn. Máy liệt kê video, chọn sẵn vừa đủ, tải phần tiếng rồi tự tạo giọng. Nhận cả TikTok, Facebook, Vimeo, SoundCloud.
+
+**Từ file có sẵn:**
+
+1. Cắm sạc. Vào mục **Tạo giọng**, bấm **Tạo giọng từ file**, đặt tên.
 2. Kéo file ghi âm, video hoặc cả thư mục vào. Loại file nào cũng được (mp3, m4a, wav, wma, mp4, mkv…). Chỉ dùng file có **một người nói, không nhạc nền**.
-3. Bấm **Bắt đầu tạo giọng** rồi để máy tự chạy vài giờ.
+3. Bấm **Bắt đầu tạo giọng** rồi để máy tự chạy, mức nên dùng mất khoảng một giờ trên máy Radeon 8060S cắm sạc.
 4. Xong thì nghe thử từng bản, bấm **Dùng bản này** ở bản giống nhất.
 
 **Bao nhiêu là đủ?** Khoảng **1 giờ 40 phút ghi âm**, vì chỉ chừng 60% là giọng rõ dùng được. Thanh báo trên màn hình cho biết đã đủ chưa.
 
 **Chọn mức nào?** Cứ để **Vừa**. Chúng tôi đo trên một giọng thật: mức Nhanh (1000 bước) đã đạt khoảng 3/4 mức cải thiện của mức Kỹ (3000 bước), mức Vừa (1500 bước) đạt khoảng 4/5. Tai rất khó nhận ra khác biệt.
 
+**Sửa giọng đã tạo:** trong thẻ của giọng, bấm **Sửa** để đổi tên, ghi chú, số bước train, thêm hoặc bỏ file, tạo bản mới từ cùng file ghi âm, hoặc xóa giọng. Giọng đã xóa nằm trong thư mục `DA_XOA`, kéo về `CAC_GIONG` là dùng lại được.
+
 ## Dùng hằng ngày
+
+Menu đi theo thứ tự công việc: **1 Tạo giọng**, **2 Phòng thu**, **3 Kiểm tra** (tab Đọc và tab Phụ đề), **4 Lồng tiếng**, rồi **Cài đặt**.
 
 - **Đọc:** dán chữ, bấm **Đọc**. Câu nào chưa ưng thì đọc lại hoặc sửa riêng câu đó.
 - **Phụ đề:** kéo vào một file, hàng trăm file hoặc cả thư mục `.srt .vtt .ass .ssa .sub .sbv .lrc .smi .ttml .dfxp`. Âm thanh khớp đúng giờ của phim. Cắm sạc rồi để máy chạy qua đêm.
+- **Phụ đề tiếng nước ngoài:** thả thẳng vào, máy dịch sang tiếng của giọng rồi mới đọc. Chọn máy dịch một lần trong **Cài đặt**, mục **Dịch phụ đề**: Claude Code, Codex, Gemini CLI, hoặc khóa API của DeepSeek, OpenAI, Gemini. Chỉ chữ của phụ đề được gửi đi, giọng thì không.
+- **Lồng tiếng nhiều video:** kéo nhiều video vào hoặc dán link, máy nghe chép, dịch, đọc bằng giọng của bạn rồi ghép tất cả thành một video. Sửa được từng câu, đổi thứ tự, hoặc để riêng từng video. Chỉ dùng video của bạn hoặc được phép dùng lại.
 - **Phòng thu:** chỉnh cho giống giọng thật hơn, nghe so sánh từng bản.
 - **Kết nối AI:** để Claude Code, Codex hoặc ứng dụng AI khác tự lồng tiếng video cho bạn.
 
@@ -75,7 +85,7 @@ Chạy lại thì file đã đọc được bỏ qua. Mã trả về: `0` xong h
 
 ### Cho ứng dụng AI (MCP)
 
-Bấm nút trong mục **Kết nối AI**, hoặc tự thêm:
+Bấm nút trong **Cài đặt**, mục **Kết nối AI**, hoặc tự thêm:
 
 ```json
 {
@@ -87,6 +97,25 @@ Bấm nút trong mục **Kết nối AI**, hoặc tự thêm:
   }
 }
 ```
+
+### Cho phần mềm khác (API chuẩn OpenAI)
+
+Phần mềm nào dùng được giọng đọc của OpenAI thì dùng được giọng của bạn, chỉ cần đổi địa chỉ:
+
+```python
+from openai import OpenAI
+client = OpenAI(base_url="http://127.0.0.1:17860/v1", api_key="khong-can")
+client.audio.speech.create(model="tts-1", voice="Tên giọng", input="Xin chào").write_to_file("xin-chao.mp3")
+```
+
+**Gửi phụ đề SRT:** đưa cả nội dung file SRT (hoặc VTT) vào `input`. Máy đọc khớp từng mốc giờ, trả về một file dài bằng mốc cuối của phụ đề, mặc định là WAV. Câu dài hơn chỗ trống thì đọc nhanh lên, tối đa 1,3 lần. Có thể gửi thêm:
+
+- `max_speed`: mức đọc nhanh tối đa, từ 1 đến 2.
+- `merge_cues: false`: đọc rời từng khung. Mặc định, khung bị cắt ngang giữa câu (không có dấu câu ở cuối) được đọc liền với khung sau cho tự nhiên, nên khung sau có thể vào sớm hơn mốc.
+
+Trả lời có kèm `X-Audio-Duration` (số giây) và `X-Late-Cues` (số câu vào trễ hơn 0,3 giây). [61s-short-studio](https://github.com/drquochoai/61s-short-studio) dùng được ngay: nhập địa chỉ trên vào phần Giọng đọc, chọn cách gửi SRT.
+
+Có `/v1/audio/speech` (mp3, wav, opus, aac, flac, pcm), `/v1/audio/voices`, `/v1/models`. Chỉ máy này gọi được. Khóa API và lựa chọn để API luôn chạy nằm trong **Cài đặt**, mục **API**.
 
 ## Tiếng khác
 

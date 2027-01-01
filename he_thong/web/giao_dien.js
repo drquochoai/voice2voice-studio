@@ -23,12 +23,23 @@ function hoi(chu, coO, nut = "Đồng ý") {
 $("hop-o").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("hop-ok").click(); } };
 
 // ---------- Chuyển mục ----------
-const MUC = ["doc", "phude", "phong", "giong", "ai", "caidat"];
-function sang(m) { for (const x of MUC) { $(x).hidden = x !== m; $("tab-" + x).setAttribute("aria-selected", x === m); $("tab-" + x).tabIndex = x === m ? 0 : -1; } document.dispatchEvent(new CustomEvent("sang", { detail: m })); }
-MUC.forEach((m, i) => {
-  $("tab-" + m).onclick = () => sang(m);
-  $("tab-" + m).onkeydown = e => { const b = { ArrowRight: 1, ArrowLeft: MUC.length - 1 }[e.key]; if (b) { const n = MUC[(i + b) % MUC.length]; sang(n); $("tab-" + n).focus(); } };
-});
+// Đi theo thứ tự công việc: Tạo giọng, Phòng thu, Kiểm tra (có hai tab Đọc và Phụ đề), rồi Cài đặt (menu bên trái)
+const MUC = ["giong", "phong", "doc", "phude", "long", "caidat"], CDM = ["mo", "tieng", "dich", "ai", "api", "pm"], KIEM = ["doc", "phude"];
+function chonTab(nut, chon) { nut.setAttribute("aria-selected", chon); nut.tabIndex = chon ? 0 : -1; }
+function sang(m, muc) {          // muc: mục con trong Cài đặt
+  const kiem = KIEM.includes(m); if (kiem) localStorage.kiem = m;
+  for (const x of MUC) { $(x).hidden = x !== m; chonTab($("tab-" + x), x === m); }
+  chonTab($("tab-kiem"), kiem); $("kiem").hidden = !kiem;
+  if (m === "caidat") { muc = CDM.includes(muc) ? muc : CDM.includes(localStorage.muc) ? localStorage.muc : CDM[0]; localStorage.muc = muc; for (const x of CDM) { $("cd-" + x).hidden = x !== muc; chonTab($("cdt-" + x), x === muc); } }
+  document.dispatchEvent(new CustomEvent("sang", { detail: m }));
+}
+const sangKiem = () => sang(KIEM.includes(localStorage.kiem) ? localStorage.kiem : "doc");
+function thanhTab(ds, tien, lui) {          // ds: [[id nút, việc]]
+  ds.forEach(([id, f], i) => { $(id).onclick = f; $(id).onkeydown = e => { const b = { [tien]: 1, [lui]: ds.length - 1 }[e.key]; if (b) { e.preventDefault(); const n = ds[(i + b) % ds.length]; n[1](); $(n[0]).focus(); } }; });
+}
+thanhTab([["tab-giong", () => sang("giong")], ["tab-phong", () => sang("phong")], ["tab-kiem", sangKiem], ["tab-long", () => sang("long")], ["tab-caidat", () => sang("caidat")]], "ArrowRight", "ArrowLeft");
+thanhTab(KIEM.map(m => ["tab-" + m, () => sang(m)]), "ArrowRight", "ArrowLeft");
+thanhTab(CDM.map(m => ["cdt-" + m, () => sang("caidat", m)]), "ArrowDown", "ArrowUp");
 
 // ---------- Đọc ----------
 const chu = $("chu");
@@ -40,8 +51,34 @@ function dem() {
 }
 function nutDoc() {
   const g = TT?.giong.find(x => x.ten === $("chon-giong").value);
-  $("bat-doc").disabled = !chu.value.trim() || !g || !!TT.train;
+  $("bat-doc").disabled = !chu.value.trim() || !g || !!TT.train; veNutDich(g);
 }
+// Bài dán vào khác tiếng với giọng thì hiện nút dịch. Chỉ đoán ba thứ tiếng có giọng, không chắc thì thôi.
+const TEN_TIENG = { vi: "tiếng Việt", zh: "tiếng Trung", en: "tiếng Anh" };
+function tiengGi(s) {
+  s = s.slice(0, 4000).toLowerCase(); const chuCai = (s.match(/\p{L}/gu) || []).length, t = s.match(/[\p{L}\p{M}']+/gu) || []; if (!chuCai) return "";
+  if ((s.match(/\p{Script=Han}/gu) || []).length > chuCai * .3) return /[\u3040-\u30ff]/.test(s) ? "" : "zh";
+  if (t.filter(x => /[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/.test(x)).length > t.length * .15) return "vi";
+  return t.length > 3 && t.filter(x => /^(the|and|of|to|is|are|you|in|that|it|for|with|this|we|was|have|on|be|not|your)$/.test(x)).length > t.length * .12 ? "en" : "";
+}
+let dangDich = null;
+function veNutDich(g) {
+  const b = $("dich-chu"), t = g && tiengGi(chu.value); b.hidden = !dangDich && !(t && t !== g.ma_tieng);
+  b.textContent = dangDich ? `Đang dịch${dangDich.tong ? ` ${dangDich.xong}/${dangDich.tong}` : ""}, bấm để dừng` : `Dịch sang ${TEN_TIENG[g?.ma_tieng] || ""}`;
+}
+$("dich-chu").onclick = lam(async () => {
+  if (dangDich) { if (dangDich.ma) await goi(`/api/dich/${dangDich.ma}/dung`, {}); return; }
+  if (!TT.may_dich) { sang("caidat", "dich"); bao("Chọn một máy dịch ở đây trước, rồi quay lại bấm Dịch."); return; }
+  const goc = chu.value; dangDich = {}; nutDoc();
+  try {
+    const { ma } = await goi("/api/dich", { chu: goc, giong: $("chon-giong").value }); dangDich.ma = ma;
+    for (;;) {
+      const v = await goi("/api/dich/" + ma); if (v.trang_thai === "loi") throw new Error(v.loi);
+      if (v.trang_thai === "xong") { if (chu.value === goc) chu.value = v.chu; else if (await hoi("Đã dịch xong, nhưng bạn vừa sửa bài gốc. Thay bằng bản dịch?", false, "Thay")) chu.value = v.chu; break; }
+      Object.assign(dangDich, v, { ma }); nutDoc(); await new Promise(r => setTimeout(r, 600));
+    }
+  } finally { dangDich = null; dem(); }
+});
 chu.oninput = dem;
 chu.onkeydown = e => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); $("bat-doc").click(); } };
 const td = document.querySelectorAll("[name=td]");
@@ -72,13 +109,13 @@ const dang = v => v.trang_thai === "cho" || v.trang_thai === "dang_doc";
 async function theoDoi(ma) {
   while (bai?.ma === ma) {
     let v;
-    try { v = await goi("/api/viec/" + ma); } catch (e) { bao(e.message, e.mat, true); if (e.mat) { await new Promise(r => setTimeout(r, 2000)); continue; } return; }
+    try { v = await goi(`/api/viec/${ma}?gon=1`); } catch (e) { bao(e.message, e.mat, true); if (e.mat) { await new Promise(r => setTimeout(r, 2000)); continue; } return; }
     if (bai?.ma !== ma) return;
     hienBai(v);
     if (choXong >= 0 && !dang(v)) choXong = -1;
     if (choCau >= 0 && !dungLai) phatTiep(choCau);
     if (!dang(v)) { napLichSu(); if (v.trang_thai === "loi") bao(v.loi, false, true); return; }
-    await new Promise(r => setTimeout(r, 350));
+    await new Promise(r => setTimeout(r, Math.min(2000, 350 + (v.cau?.length || 0))));      // bài dài thì hỏi thưa hơn
   }
 }
 
@@ -86,7 +123,7 @@ function hienBai(v) {
   const moi = !bai || bai.ma !== v.ma; bai = v;
   $("ket-qua").hidden = false; soan.classList.add("gon"); $("kq-ten").textContent = v.ten;
   const n = v.cau?.length || 0, k = v.xong?.length || 0, d = dang(v);
-  $("kq-tt").textContent = v.trang_thai === "cho" ? (v.truoc ? `Chờ ${v.truoc} bài trước` : "Đang chuẩn bị...")
+  $("kq-tt").textContent = v.trang_thai === "cho" ? (v.dich ? `Đang dịch ${v.dich[0]}/${v.dich[1]} câu` : v.truoc ? `Chờ ${v.truoc} bài trước` : "Đang chuẩn bị...")
     : v.ghep ? "Đang ghép thành file..." : d ? (n && (k || TT?.mo_hinh !== "dang_nap") ? `Đang đọc ${k}/${n} câu` : TT?.mo_hinh === "dang_doc" ? "Đang chuẩn bị..." : "Đang nạp mô hình, chờ 10 đến 25 giây...") : v.trang_thai === "xong" ? `${phut(v.dai)}${v.mat ? `, đọc trong ${v.mat} giây` : ""}` : v.trang_thai === "dung" ? "Đã dừng" : v.loi;
   $("kq-tt").className = v.trang_thai === "loi" ? "loi" : "";
   $("kq-tien").hidden = !d; if (n) $("kq-tien").value = k / n; else $("kq-tien").removeAttribute("value");
@@ -213,7 +250,7 @@ const gioPhut = s => { const p = Math.round(s / 60); return p < 60 ? `${p} phút
 const RO = 0.6;      // đo trên 2 giờ video thật: khoảng 60% thời lượng là giọng rõ dùng được
 const MUC_PHUT = [[30, "Ít: 30 phút giọng rõ"], [60, "Đủ: 60 phút giọng rõ (nên dùng)"], [120, "Nhiều: 120 phút giọng rõ"]];
 const MUC_BUOC = [[1000, "Nhanh: 1.000 bước"], [1500, "Vừa: 1.500 bước (nên dùng)"], [3000, "Kỹ: 3.000 bước"]];
-const gioTrain = n => gioPhut(n / 1000 * 36 * 60);      // máy Radeon 8060S cắm sạc: 100 bước khoảng 3,6 phút
+const gioTrain = n => gioPhut(n / 1000 * 22 * 60);      // máy Radeon 8060S cắm sạc: 100 bước khoảng 2,2 phút
 
 // Thanh "đã đủ chưa" và hai lựa chọn khi tạo giọng
 function chonMuc(g, khoa) {
@@ -239,7 +276,7 @@ const nutNghe = (khoa, ten, u, chuNut = "Nghe") => { const b = h("button", { tex
 function theGiong(g) {
   const t = g.tien_do || {}, chay = TT.train === g.ten, u = "/api/giong/" + encodeURIComponent(g.ten), xong = g.da_train && !chay;
   const nut = (chu, f, lop = "") => h("button", { textContent: chu, className: lop, onclick: lam(f) });
-  const the = h("section", { className: "the" }, h("h3", { textContent: g.ten + (g.tieng ? `, ${g.tieng.replace("T", "t")}` : "") }));
+  const the = h("section", { className: "the" }, h("div", { className: "dau" }, h("h3", { textContent: g.ten + (g.tieng ? `, ${g.tieng.replace("T", "t")}` : "") }), h("button", { textContent: "Sửa", ariaLabel: `Sửa giọng ${g.ten}`, onclick: lam(() => moSua(g)) })), g.ghi_chu ? h("p", { className: "nhat ghi-chu", textContent: g.ghi_chu }) : null);
   if (xong) {
     if (g.moc.length > 1) {
       the.append(h("p", { className: "nhat", textContent: "Nghe thử rồi chọn bản giống bạn nhất. Bản được chọn dùng cho cả phần Đọc lẫn AI." }));
@@ -249,7 +286,8 @@ function theGiong(g) {
           chon ? h("span", { textContent: "Đang dùng" }) : nut("Dùng bản này", async () => { await goi(u + "/chon", { moc: String(m) }); await lamMoi(true); }));
       })));
     }
-    the.append(h("div", { className: "hang" }, nut("Mở thư mục kết quả", () => goi("/api/mo", { cai: "ket_qua", giong: g.ten })),
+    the.append(h("div", { className: "hang" }, nut("Chỉnh trong Phòng thu", async () => { await moPT(g.ten); sang("phong"); }, "chinh"),
+      nut("Đọc thử", () => { $("chon-giong").value = g.ten; $("chon-giong").onchange(); sang("doc"); chu.focus(); }), nut("Mở thư mục kết quả", () => goi("/api/mo", { cai: "ket_qua", giong: g.ten })),
       nut("Xuất ra file zip", async () => { bao("Đang xuất giọng...", true); const r = await goi(u + "/xuat", {}); bao("Đã xuất: " + r.file); })));
     return the;
   }
@@ -260,18 +298,25 @@ function theGiong(g) {
   if (!chay && b < 4) {
     const c = chep[g.ten];
     const o = h("div", { className: "tha" }, h("p", { textContent: c || "Kéo video, file âm thanh hoặc cả thư mục vào đây. Loại nào cũng nhận. Chỉ dùng file có MỘT người nói, không nhạc nền." }),
-      h("button", { textContent: "Chọn file", disabled: !!c, onclick: () => { $("f-video").onchange = () => { themVideo(g.ten, [...$("f-video").files]); $("f-video").value = ""; }; $("f-video").click(); } }));
+      h("button", { textContent: "Chọn file", disabled: !!c, onclick: () => { $("f-video").onchange = () => { themVideo(g.ten, [...$("f-video").files]); $("f-video").value = ""; }; $("f-video").click(); } }),
+      h("button", { textContent: "Lấy từ link YouTube", disabled: !!c, onclick: lam(() => moLink(g)) }));
     o.ondragover = e => { e.preventDefault(); o.classList.add("keo"); }; o.ondragleave = () => o.classList.remove("keo");
     o.ondrop = e => { e.preventDefault(); o.classList.remove("keo"); if (!c) layFile(e.dataTransfer).then(ds => themVideo(g.ten, ds, true)); };
-    the.append(o);
+    the.append(o); const l = g.link;
+    if (l) {
+      const loi = l.loi.length ? h("details", {}, h("summary", { className: "loi", textContent: `${l.loi.length} video không tải được` }), h("ul", {}, ...l.loi.map(t => h("li", { textContent: t })))) : null;
+      the.append(h("div", { className: "du" }, l.xong < l.tong ? h("strong", { textContent: `${l.dang ? "Đang tải" : "Đã dừng tải"}, xong ${l.xong}/${l.tong} video${l.dang && l.tu_train ? ". Tải xong máy tự tạo giọng" : ""}` }) : null,
+        l.xong < l.tong ? h("progress", { max: 1, value: l.phan, ariaLabel: "Tiến độ tải" }) : null, loi,
+        l.dang ? nut("Dừng tải", async () => { await goi(u + "/link/dung", {}); await lamMoi(); }) : nut(l.xong < l.tong ? "Tải tiếp" : "Thử tải lại", async () => { await goi(u + "/link/tiep", {}); await lamMoi(); })));
+    }
     if (g.video.length) the.append(h("details", { open: moDs[g.ten] ?? g.video.length < 6, ontoggle: e => { moDs[g.ten] = e.target.open; } }, h("summary", { textContent: `${g.video.length} file đã nhận` }),
-      h("ul", {}, ...g.video.map(f => h("li", { textContent: `${f.ten} (${f.dai === null ? "đang đo" : f.dai < 0 ? "không có tiếng" : f.dai ? gioPhut(Math.max(60, f.dai)) : "không rõ độ dài"})` }))),
-      nut("Mở thư mục để bỏ bớt", () => goi("/api/mo", { cai: "video", giong: g.ten }))));
+      h("ul", { className: "ds-file" }, ...g.video.map(f => h("li", {}, `${f.ten} (${f.dai === null ? "đang đo" : f.dai < 0 ? "không có tiếng" : f.dai ? gioPhut(Math.max(60, f.dai)) : "không rõ độ dài"})`, h("button", { className: "nut-nho", textContent: "Bỏ", ariaLabel: `Bỏ file ${f.ten}`, disabled: !!c || !!g.link?.dang, onclick: boFile(g, f) })))),
+      nut("Mở thư mục chứa file", () => goi("/api/mo", { cai: "video", giong: g.ten }))));
     the.append(...chonMuc(g, !!c), giaiThich(g));
   }
   const hang = h("div", { className: "hang" });
   if (chay) hang.append(nut("Tạm dừng", async () => { if (await hoi("Tạm dừng? Phần đã làm được giữ lại, chỉ mất vài phút gần nhất.", false, "Tạm dừng")) { await goi("/api/train/dung", {}); await lamMoi(true); } }));
-  else { const n = nut(b ? "Chạy tiếp" : "Bắt đầu tạo giọng", async () => { await goi(u + "/train", chonTrain[g.ten] || {}); await lamMoi(true); }, "chinh"); n.disabled = !g.video.length || !!chep[g.ten] || !!TT.train; hang.append(n); }
+  else { const n = nut(b ? "Chạy tiếp" : "Bắt đầu tạo giọng", async () => { await goi(u + "/train", chonTrain[g.ten] || {}); await lamMoi(true); }, "chinh"); n.disabled = !g.video.length || !!g.link?.dang || !!chep[g.ten] || !!TT.train; hang.append(n); }
   if (b) hang.append(nut("Xem nhật ký", () => goi("/api/mo", { cai: "nhat_ky", giong: g.ten })));
   the.append(hang);
   if (chay) the.append(h("p", { className: "nhat", textContent: "Đóng cửa sổ này máy vẫn chạy. Mất điện hay tắt máy: đăng nhập lại là tự làm tiếp từ chỗ dở." }));
@@ -294,9 +339,12 @@ const themVideo = lam(async (ten, ds, tuThuMuc) => {
   } finally { delete chep[ten]; await lamMoi(true); }
   if (loi.length) bao(loi.slice(0, 5).join(" "), true, true);
 });
-$("tao").onclick = lam(async () => {
+async function napTieng(s) {
   const ds = (await goi("/api/cai_dat")).khac.flatMap(m => m.tieng.map(([ma, chu]) => [`${ma}|${m.ten}`, `${chu} (mô hình ${m.ten})`]));      // chưa bỏ thêm mô hình nào thì không hỏi, mặc định tiếng Việt
-  $("hop-tieng").replaceChildren(...[["", "Tiếng Việt"], ...ds].map(([value, textContent]) => h("option", { value, textContent }))); $("hop-t").hidden = !ds.length;
+  s.replaceChildren(...[["", "Tiếng Việt"], ...ds].map(([value, textContent]) => h("option", { value, textContent }))); return ds.length > 0;
+}
+$("tao").onclick = lam(async () => {
+  $("hop-t").hidden = !await napTieng($("hop-tieng"));
   const t = await hoi("Đặt tên cho giọng mới, ví dụ tên người nói:", true, "Tạo"), tieng = $("hop-tieng").value; $("hop-t").hidden = true;
   if (t) { await goi("/api/giong", { ten: t, tieng }); await lamMoi(true); }
 });
@@ -309,15 +357,9 @@ $("f-zip").onchange = lam(async () => {
 let veCu = "";
 function veGiong() {
   const k = JSON.stringify([TT.giong, TT.train, chep, chonTrain]); if (k === veCu) return; veCu = k;
-  $("ds-giong").replaceChildren(...(TT.giong.length ? TT.giong.map(theGiong) : [h("p", { textContent: "Chưa có giọng nào. Bấm “Tạo giọng mới” rồi kéo video hoặc file âm thanh của bạn vào." })]));
+  $("ds-giong").replaceChildren(...(TT.giong.length ? TT.giong.map(theGiong) : [h("p", { textContent: "Chưa có giọng nào. Nhanh nhất là bấm “Tạo giọng từ link YouTube” rồi dán link kênh của bạn. Có sẵn file thì bấm “Tạo giọng từ file”." })]));
 }
 
-// ---------- Kết nối AI ----------
-document.querySelectorAll("[data-app]").forEach(b => b.onclick = lam(async () => {
-  b.disabled = true; $("kn").textContent = "Đang kết nối...";
-  try { $("kn").textContent = (await goi("/api/ket_noi", { app: b.dataset.app })).chu; } catch (e) { $("kn").textContent = ""; throw e; } finally { b.disabled = false; }
-}));
-$("chep").onclick = lam(async () => { await navigator.clipboard.writeText($("ma-mcp").textContent); $("chep").textContent = "Đã chép"; setTimeout(() => $("chep").textContent = "Chép", 2000); });
 goi("/api/song").then(s => { $("ban").textContent = s.ban; }).catch(() => {});
 $("dong-goi").onclick = lam(async () => { const r = await goi("/api/dong_goi", {}); bao("Đã đóng gói: " + r.file); });
 
@@ -333,4 +375,4 @@ async function lamMoi() {
   }
   veCauHinh(); veGiong(); nutDoc(); document.dispatchEvent(new Event("tt"));
 }
-(async () => { dem(); await lamMoi(); if (TT && !TT.giong.some(g => g.san_sang)) sang("giong"); napLichSu(); setInterval(() => { if (!document.hidden) lamMoi(); }, 2000); })();
+(async () => { dem(); await lamMoi(); if (TT && !TT.giong.some(g => g.san_sang)) sang("giong"); else sangKiem(); napLichSu(); setInterval(() => { if (!document.hidden) lamMoi(); }, 2000); })();

@@ -4,7 +4,7 @@
 param(
     [Parameter(ValueFromRemainingArguments)][string[]]$File,
     [string]$Giong, [string]$CauHinh, [double]$TocDo = 1, [switch]$DocLien, [double]$Nhanh = 1.3,
-    [string]$Ra, [switch]$LamLai, [switch]$KhongCho)
+    [string]$Ra, [switch]$LamLai, [switch]$KhongCho, [switch]$KhongDich)
 . "$PSScriptRoot\chung.ps1"
 $Url = "http://127.0.0.1:17860"
 $KeoTha = @($PSBoundParameters.Keys | Where-Object { $_ -ne "File" }).Count -eq 0      # không kèm tùy chọn nào: người dùng kéo thả, giữ cửa sổ lại cho đọc
@@ -50,6 +50,7 @@ Kéo thả file phụ đề hoặc cả thư mục lên biểu tượng DOC_PHU_
   -Nhanh     câu dài hơn chỗ trống thì đọc nhanh tối đa mấy lần, 1 đến 2, bỏ trống là 1.3
   -DocLien   đọc liền một mạch, không theo giờ của phụ đề
   -Ra        thư mục để kết quả (bỏ trống: KET_QUA\<giọng>\PHU_DE)
+  -KhongDich đọc nguyên văn phụ đề khác tiếng với giọng (bỏ trống: dịch trước bằng máy dịch đã chọn trong Cài đặt)
   -LamLai    đọc lại cả những file đã có kết quả
   -KhongCho  xếp hàng xong thì thoát ngay, không chờ đọc
 
@@ -72,7 +73,7 @@ try {
     if (-not $Giong) { $Giong = $s.mac_dinh }
     Write-Host "Giọng: $Giong"
     $so = [Globalization.CultureInfo]::InvariantCulture
-    $q = [ordered]@{ giong = $Giong; cau_hinh = $CauHinh; toc_do = $TocDo.ToString($so); nhanh = $Nhanh.ToString($so); kieu = $(if ($DocLien) { "lien" } else { "khop" }); noi = $Ra; lo = (Get-Date -Format "dd-MM HH'h'mm"); bo_qua = $(if ($LamLai) { "" } else { "1" }) }
+    $q = [ordered]@{ giong = $Giong; cau_hinh = $CauHinh; toc_do = $TocDo.ToString($so); nhanh = $Nhanh.ToString($so); kieu = $(if ($DocLien) { "lien" } else { "khop" }); noi = $Ra; dich = $(if ($KhongDich) { "khong" } else { "" }); lo = (Get-Date -Format "dd-MM HH'h'mm"); bo_qua = $(if ($LamLai) { "" } else { "1" }) }
     $q = @($q.GetEnumerator() | Where-Object { $_.Value } | ForEach-Object { "$($_.Key)=$([Uri]::EscapeDataString($_.Value))" }) -join "&"
     $cho = [ordered]@{}
     foreach ($f in $ds) {
@@ -92,7 +93,8 @@ try {
                 $xong++; $t = $cho[$b.ma]; $cho.Remove($b.ma)
                 if ($b.trang_thai -eq "xong") { Write-Host "[$xong/$tong] Xong: $t  ->  $($b.ra.mp3)" }
                 else { $hong++; Write-Host "[$xong/$tong] $(if ($b.trang_thai -eq 'loi') { "LỖI: $t  $($b.loi)" } else { "Đã bị dừng: $t" })" }
-            } elseif ($b.trang_thai -eq "dang_doc" -and $b.n) { Write-Progress -Activity "Đang đọc $($cho[$b.ma])" -Status "Câu $([int]$b.xong)/$($b.n), xong $xong/$tong file" -PercentComplete ([Math]::Min(100, 100 * $b.xong / $b.n)) }
+            } elseif ($b.dich) { Write-Progress -Activity "Đang dịch $($cho[$b.ma])" -Status "Câu $($b.dich[0])/$($b.dich[1]), xong $xong/$tong file" }
+            elseif ($b.trang_thai -eq "dang_doc" -and $b.n) { Write-Progress -Activity "Đang đọc $($cho[$b.ma])" -Status "Câu $([int]$b.xong)/$($b.n), xong $xong/$tong file" -PercentComplete ([Math]::Min(100, 100 * $b.xong / $b.n)) }
         }
     }
     Write-Host $(if ($hong) { "Có $hong file chưa đọc được." } else { "Xong hết." })

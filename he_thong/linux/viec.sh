@@ -23,6 +23,7 @@ LOG="$TD/nhat_ky.txt"; [ -f "$LOG" ] && [ "$(stat -c%s "$LOG")" -gt 5000000 ] &&
 exec > >(tee -a "$LOG") 2>&1
 echo; echo "######## $(date) | $VIEC | $LOAI ########"
 td(){ python3 "$MA/tien_do.py" "$@"; }
+THU=; cho_thu(){ [ -z "$THU" ] || wait "$THU" || echo "(Chua tao duoc file nghe thu, van di tiep)"; THU=; }
 hong(){ echo "!!! DUNG LAI: $*"; td 0 0 0 "$*" loi; exit 20; }
 
 if [ ! -f "$W/.cai_xong" ]; then
@@ -52,23 +53,22 @@ if [ ! -f "$GIONG/MODEL/chon.txt" ]; then
     [ $r = 0 ] || hong "Không lấy được giọng từ các file này. Cần file chỉ có một người nói, không nhạc nền."
   fi
   if [ ! -f "$GIONG/NGHE_THU/0_chua_train.wav" ]; then
-    td 3 0 1 "Đang tạo file nghe thử khi chưa train"
-    python "$MA/doc.py" thu goc "$GIONG/NGHE_THU/0_chua_train.wav" || echo "(Chua tao duoc file nghe thu, van di tiep)"
+    td 3 0 1 "Đang tạo file nghe thử khi chưa train"       # làm cùng lúc với phần chuẩn bị dữ liệu để train
+    python "$MA/doc.py" thu goc "$GIONG/NGHE_THU/0_chua_train.wav" 9>&- & THU=$!
   fi
-  [ $GPU = 1 ] || { td 4 0 0 "Máy này không có GPU phù hợp để train. Vẫn đọc được bằng giọng mẫu, nhưng kém giống hơn." khong_gpu; exit 11; }
-  bash "$MA/train.sh"; r=$?
+  [ $GPU = 1 ] || { cho_thu; td 4 0 0 "Máy này không có GPU phù hợp để train. Vẫn đọc được bằng giọng mẫu, nhưng kém giống hơn." khong_gpu; exit 11; }
+  bash "$MA/train.sh"; r=$?; cho_thu
   [ $r = 3 ] && hong "Giọng sạch còn quá ít (cần ít nhất 60 câu). Thêm file rồi bấm Chạy tiếp."
+  [ $r = 4 ] && hong "File mô hình ngôn ngữ này hỏng hoặc không an toàn nên không dùng. Hãy tải lại bằng nút “Tải mô hình” trong Cài đặt, mục Ngôn ngữ."
   [ $r = 0 ] || hong "Train bị lỗi. Phần đã train vẫn được giữ."
 fi
-C=$(cat "$GIONG/MODEL/chon.txt"); i=0
-ds=$(ls "$GIONG/MODEL" | grep -E '^[0-9]+$' | sort -n); n=$(echo "$ds" | wc -l)
-for d in $ds; do
-  td 5 $i $n "Đang tạo file nghe thử của từng mốc"; i=$((i+1))
-  f="$GIONG/NGHE_THU/1_da_train_moc_$d.wav"
-  [ -f "$f" ] || python "$MA/doc.py" thu "$d" "$f" || echo "Khong tao duoc file nghe thu moc $d"
+C=$(cat "$GIONG/MODEL/chon.txt"); ds=()
+for d in $(ls "$GIONG/MODEL" | grep -E '^[0-9]+$' | sort -n); do
+  f="$GIONG/NGHE_THU/1_da_train_moc_$d.wav"; [ -f "$f" ] || ds+=("$d" "$f")
 done
+[ ${#ds[@]} = 0 ] || python "$MA/doc.py" thu "${ds[@]}"
 cp "$GIONG/NGHE_THU/1_da_train_moc_$C.wav" "$GIONG/NGHE_THU/2_MAY_CHON.wav" || hong "Train xong nhưng chưa đọc thử được."
 touch "$TD/xong"; rm -f "$TD"/train/exp/*.pt      # trạng thái train (~6 GB) không cần nữa
-td 5 1 1 "XONG! Giọng đã sẵn sàng. Sang mục Đọc để dùng." xong
+td 5 1 1 "XONG! Giọng đã sẵn sàng. Sang mục Kiểm tra để nghe thử." xong
 }
 chinh "$@"; exit

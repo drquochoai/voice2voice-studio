@@ -16,6 +16,7 @@ if __name__ == "__main__" and len(sys.argv) > 2:
     LUONG = threading.Thread(target=_doc_san, args=sys.argv[2:3]); LUONG.start()
 import numpy as np
 import chay  # noqa: F401  (các bản vá phải nạp trước zipvoice)
+import phep_nhanh
 import phong_thu
 import tieng as T
 from doi_doc import file_model
@@ -33,14 +34,19 @@ SR, GON = 24000, 0.1            # GON: hệ số đặc trưng của ZipVoice
 CAU_DAI = 240
 
 
-def _tang_toc():
+def _tang_toc(card=False):
     """Chỉ dùng khi đọc (không dùng khi train): bỏ các lớp chỉ có tác dụng lúc train, tính hàm kích hoạt trực tiếp."""
+    gop = card and phep_nhanh.mo()
+
+    def tinh(x, lech, tru):
+        return phep_nhanh.kich_hoat(x, lech, tru) if gop and x.is_cuda else F.softplus(x - lech) - 0.08 * x - tru
+
     def kich_hoat(lech, tru):
-        return lambda self, x: F.softplus(x - lech) - 0.08 * x - tru
+        return lambda self, x: tinh(x, lech, tru)
 
     def kich_hoat_nhan(self, x):
         lech, tru = (4.0, 0.035) if self.activation == "SwooshL" else (1.0, 0.313261687)
-        return F.linear(F.softplus(x - lech) - 0.08 * x - tru, self.weight, self.bias)
+        return F.linear(tinh(x, lech, tru), self.weight, self.bias)
     S.SwooshL.forward, S.SwooshR.forward = kich_hoat(4.0, 0.035), kich_hoat(1.0, 0.313261687)
     S.ActivationDropoutAndLinear.forward = kich_hoat_nhan
     for lop in (S.Balancer, S.Whiten, S.Identity):
@@ -97,7 +103,7 @@ def tach_cau(chu, tieng=""):
 class BoDoc:
     def __init__(self, may=None):
         self.may = torch.device(may or ("cuda" if torch.cuda.is_available() else "cpu"))
-        _tang_toc()
+        _tang_toc(self.may.type == "cuda")
         torch.set_num_threads(8)
         self.vocos = Vocos.from_pretrained("charactr/vocos-mel-24khz").to(self.may).eval()
         self.dac_trung = VocosFbank()

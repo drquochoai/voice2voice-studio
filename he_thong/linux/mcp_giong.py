@@ -16,6 +16,7 @@ mcp = MCPServer("voice2voice", instructions=(
     "Audio only: create_speech. Voice-over on a video with known timings: dub_video, which places every line at its start time, "
     "speeds a line up slightly when it would overlap the next, and writes a NEW video plus .srt. "
     "Subtitle files (.srt, .vtt, .ass...) to audio, one or hundreds: read_subtitles, then subtitle_status. "
+    "Videos in another language (files or links) to one video dubbed in the user's voice: dub_project, then dub_project_status. "
     "Roughly 5 s of audio per second of processing. If a result has status 'running', call check_job with its job_id. "
     "Write text the way it should be read; spell out drug names or English abbreviations phonetically if they are misread, "
     "then fix single sentences with redo_sentence. Tell the user the audio is AI-generated."))
@@ -124,10 +125,11 @@ def read_subtitles(paths: Annotated[list[str], Field(min_length=1, description="
                    keep_timing: Annotated[bool, Field(description="True: every line starts at its subtitle time, so the audio lines up with the video. False: read straight through.")] = True,
                    max_speedup: Annotated[float, Field(ge=1, le=2, description="How much a line may be sped up to fit before the next one.")] = 1.3,
                    output_dir: Annotated[Optional[str], Field(description="Absolute Windows folder for the results. Omit to use KET_QUA/<voice>/PHU_DE.")] = None,
+                   translate: Annotated[bool, Field(description="True: subtitles in another language are translated into the voice's language first, with the translator the user chose in the app. False: read the text as written.")] = True,
                    redo: Annotated[bool, Field(description="Read again even if the same file with the same settings is already done.")] = False) -> dict:
     """Queue subtitle files to be read into .mp3, .wav and re-timed .srt. Returns at once; follow with subtitle_status. Files already done with the same settings are skipped."""
     bao_dam()
-    r = goi("/api/phu_de", dict(file=paths, giong=voice, cau_hinh=preset, toc_do=speed, kieu="khop" if keep_timing else "lien", nhanh=max_speedup, noi=output_dir, lam_lai=redo), cho=300)
+    r = goi("/api/phu_de", dict(file=paths, giong=voice, cau_hinh=preset, toc_do=speed, kieu="khop" if keep_timing else "lien", nhanh=max_speedup, noi=output_dir, lam_lai=redo, dich="" if translate else "khong"), cho=300)
     return dict(jobs=[gon_pd(x) for x in r["bai"]], failed=[dict(file=x["file"], error=x["loi"]) for x in r["hong"]])
 
 
@@ -137,6 +139,8 @@ def gon_pd(x):
         r.update(files=x["ra"], duration_seconds=round(x["dai"] or 0, 2), late_lines=x["luu_y"])
     elif r["status"] == "error":
         r["error"] = x["loi"]
+    elif x.get("dich"):
+        r.update(status="translating", translated_lines="{}/{}".format(*x["dich"]))
     return r
 
 
@@ -145,7 +149,43 @@ def subtitle_status(job_ids: Annotated[Optional[list[str]], Field(description="J
     """Progress of queued subtitle files."""
     bao_dam()
     ds = [gon_pd(x) for x in goi("/api/phu_de?ma=" + urllib.parse.quote(",".join(job_ids or [])))]
-    return dict(remaining=sum(x["status"] in ("queued", "running") for x in ds), jobs=ds)
+    return dict(remaining=sum(x["status"] in ("queued", "translating", "running") for x in ds), jobs=ds)
+
+
+def gon_da(p):
+    """tt của từng video là mã nội bộ, đổi ra chữ cho AI."""
+    tt = dict(cho="waiting", tai="downloading", nghe="transcribing", dich="translating", duyet="waiting for the user's review", doc="speaking", xong="done", loi="error")
+    r = dict(project_id=p["ma"], name=p["ten"], voice=p["giong"], status="waiting for the user's review" if p["cho_nguoi"] else "merging" if p["dang_ghep"] else "running" if p["chay"] else "error" if p["loi"] else "stopped" if p["can"] else "done", folder=p["thu_muc"],
+             clips=[dict(name=c["ten"], status=tt[c["tt"]], late_lines=c["luu_y"], **({"error": c["chu"]} if c["tt"] == "loi" else {})) for c in p["ds"]])
+    if p["loi"]:
+        r["error"] = p["loi"]
+    if r["status"] == "done" and p["ghep"]:
+        r.update(files=p["ra"], duration_seconds=p["dai"])
+    return r
+
+
+@mcp.tool()
+def dub_project(videos: Annotated[list[str], Field(min_length=1, description="Videos in playing order: absolute Windows paths of files or folders, or http(s) links of single videos the user is allowed to reuse. Sources are not modified.")],
+                name: Annotated[Optional[str], Field(description="Project name, also the name of the merged video.")] = None, voice: Voice = None, preset: Preset = None,
+                original_volume: Annotated[float, Field(ge=0, le=1, description="Volume kept for the original sound under the new voice.")] = 0.1,
+                merge: Annotated[bool, Field(description="True: join all clips into one video. False: one dubbed video per clip.")] = True,
+                review: Annotated[bool, Field(description="True: stop after translating so the user can check the lines in the app before they are spoken.")] = False) -> dict:
+    """Transcribe, translate, dub and merge many videos into one. Runs in the background and returns at once; follow with dub_project_status."""
+    bao_dam()
+    d = dict(ten=name, cau_hinh=preset or "", am_goc=original_volume, ghep=merge, duyet=review)
+    p = goi("/api/du_an", {**d, **({"giong": voice} if voice else {})}); hong = []
+    for x in videos:        # từng cái một để giữ đúng thứ tự
+        link = x.lower().startswith(("http://", "https://")); r = goi(f"/api/du_an/{p['ma']}/them", dict(link=[dict(url=x, ten=f"video {len(p['ds']) + 1}")]) if link else dict(file=[x]), cho=300); p = r; hong += r["hong"]
+    if not p["ds"]:
+        goi(f"/api/du_an/{p['ma']}/xoa", {}); raise ToolError("No usable video. " + " ".join(hong))
+    return {**gon_da(goi(f"/api/du_an/{p['ma']}/chay", {})), "failed": hong}
+
+
+@mcp.tool()
+def dub_project_status(project_id: Annotated[Optional[str], Field(description="Id from dub_project. Omit to list all projects.")] = None) -> dict:
+    """Progress of dubbing projects."""
+    bao_dam()
+    return dict(projects=[gon_da(p) for p in goi("/api/du_an") if project_id in (None, p["ma"])])
 
 
 @mcp.tool()

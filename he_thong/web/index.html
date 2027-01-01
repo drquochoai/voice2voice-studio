@@ -9,18 +9,21 @@
 <body>
 <header>
   <div class="hieu"><img src="logo.svg" alt="" width="24" height="24"><b>Voice2Voice<small>STUDIO</small></b></div>
-  <nav role="tablist" aria-label="Các mục">
-    <button role="tab" id="tab-doc" aria-controls="doc" aria-selected="true">Đọc</button>
-    <button role="tab" id="tab-phude" aria-controls="phude" aria-selected="false">Phụ đề</button>
-    <button role="tab" id="tab-phong" aria-controls="phong" aria-selected="false">Phòng thu</button>
-    <button role="tab" id="tab-giong" aria-controls="giong" aria-selected="false">Giọng</button>
-    <button role="tab" id="tab-ai" aria-controls="ai" aria-selected="false">Kết nối AI</button>
+  <nav role="tablist" aria-label="Các bước">
+    <button role="tab" id="tab-giong" aria-controls="giong" aria-selected="false"><i>1</i>Tạo giọng</button>
+    <button role="tab" id="tab-phong" aria-controls="phong" aria-selected="false"><i>2</i>Phòng thu</button>
+    <button role="tab" id="tab-kiem" aria-controls="kiem" aria-selected="true"><i>3</i>Kiểm tra</button>
+    <button role="tab" id="tab-long" aria-controls="long" aria-selected="false"><i>4</i>Lồng tiếng</button>
     <button role="tab" id="tab-caidat" aria-controls="caidat" aria-selected="false">Cài đặt</button>
   </nav>
   <span id="may" role="status"></span>
 </header>
 <div id="do-dang" role="status" hidden><span id="dd-chu"></span><button id="dd-tiep" class="chinh">Đọc tiếp</button><button id="dd-bo">Để sau</button></div>
 <div id="bao" role="alert" hidden></div>
+
+<div id="kiem"><div role="tablist" aria-label="Kiểm tra giọng bằng">
+  <button role="tab" id="tab-doc" aria-controls="doc" aria-selected="true">Đọc</button>
+  <button role="tab" id="tab-phude" aria-controls="phude" aria-selected="false">Phụ đề</button></div></div>
 
 <main id="doc" role="tabpanel" aria-labelledby="tab-doc">
   <section class="soan">
@@ -34,7 +37,7 @@
         <label><input type="radio" name="td" value="1" checked><span>Vừa</span></label>
         <label><input type="radio" name="td" value="1.12"><span>Nhanh</span></label>
       </div>
-      <span id="dem"></span>
+      <button id="dich-chu" hidden></button><span id="dem"></span>
       <button id="bat-doc" class="chinh" title="Ctrl + Enter">Đọc</button>
     </div>
   </section>
@@ -52,6 +55,7 @@
   <section class="the" id="pd-tren">
     <div class="tha" id="pd-tha"><p><strong>Kéo file phụ đề vào đây, máy đọc thành âm thanh ngay.</strong></p>
       <p class="nhat">Bỏ một lúc nhiều file hoặc cả thư mục. Nhận .srt .vtt .ass .ssa .sub .sbv .lrc .smi .ttml .dfxp</p>
+      <p class="nhat" id="pd-may-dich"></p>
       <button id="pd-chon">Chọn file</button><button id="pd-chon-tm">Chọn cả thư mục</button></div>
     <input type="file" id="f-pd" multiple accept=".srt,.vtt,.ass,.ssa,.sub,.sbv,.lrc,.smi,.sami,.ttml,.dfxp,.xml" hidden><input type="file" id="f-pd-tm" webkitdirectory hidden>
     <div class="hang">
@@ -59,6 +63,7 @@
       <label id="o-pd-ch" title="Cách đọc đã lưu trong Phòng thu">Cấu hình <select id="pd-ch"></select></label>
       <label>Tốc độ <select id="pd-td"><option value="0.9">Chậm</option><option value="1" selected>Vừa</option><option value="1.12">Nhanh</option></select></label>
       <label>Cách đọc <select id="pd-kieu"><option value="khop">Đúng giờ của phụ đề</option><option value="lien">Đọc liền, bỏ qua giờ</option></select></label>
+      <label title="Phụ đề tiếng Anh, tiếng Trung hay tiếng khác được dịch sang tiếng của giọng rồi mới đọc">Khác tiếng với giọng thì <select id="pd-dich"><option value="">dịch rồi đọc</option><option value="khong">đọc nguyên văn</option></select></label>
       <label id="o-pd-nhanh">Câu quá dài thì <select id="pd-nhanh"><option value="1">giữ tốc độ, chịu trễ</option><option value="1.3" selected>đọc nhanh tới 1,3 lần</option><option value="1.6">đọc nhanh tới 1,6 lần</option></select></label>
     </div>
   </section>
@@ -103,32 +108,46 @@
 </main>
 
 <main id="giong" role="tabpanel" aria-labelledby="tab-giong" hidden>
-  <div class="dau"><h2>Giọng của bạn</h2><button id="nhap">Nhận giọng từ file zip</button><button id="tao" class="chinh">Tạo giọng mới</button></div>
+  <div class="dau"><h2>Giọng của bạn</h2><button id="nhap">Nhận giọng từ file zip</button><button id="tao">Tạo giọng từ file</button><button id="tao-link" class="chinh">Tạo giọng từ link YouTube</button></div>
   <div id="ds-giong"></div>
   <input type="file" id="f-zip" accept=".zip" hidden><input type="file" id="f-video" multiple hidden>
   <p class="nhat">Ai có file giọng là đọc được mọi điều bằng giọng đó. Chỉ gửi cho người bạn tin, chỉ tạo giọng của người đã đồng ý, và nên ghi rõ “giọng đọc AI” khi đăng.</p>
 </main>
 
-<main id="ai" role="tabpanel" aria-labelledby="tab-ai" hidden>
-  <h2>Để AI tự tạo giọng đọc và ghép vào video</h2>
-  <p>Kết nối một lần, sau đó chỉ cần nhắn cho AI, ví dụ:</p>
-  <blockquote>Dùng voice2voice, đọc file kịch bản này rồi lồng tiếng vào D:\Video\ca-mo.mp4, giữ tiếng gốc nhỏ 15%.</blockquote>
-  <div class="hang"><button class="chinh" data-app="claude">Kết nối Claude Code</button><button class="chinh" data-app="codex">Kết nối Codex</button><span id="kn" role="status"></span></div>
-  <h3>Ứng dụng khác (Cursor, Claude Desktop...)</h3>
-  <p>Chép đoạn này vào phần cài đặt MCP của ứng dụng đó:</p>
-  <pre id="ma-mcp">{
-  "mcpServers": {
-    "voice2voice": {
-      "command": "wsl.exe",
-      "args": ["-d", "Ubuntu-24.04", "-u", "root", "--exec", "bash", "/root/giong/mcp.sh"]
-    }
-  }
-}</pre>
-  <button id="chep">Chép</button>
+<main id="long" role="tabpanel" aria-labelledby="tab-long" hidden>
+  <section class="the">
+    <div class="hang da-dau"><label>Dự án <select id="da-chon"></select></label><button id="da-moi">Dự án mới</button><button id="da-ten" hidden>Đổi tên</button><button id="da-xoa" hidden>Xóa</button></div>
+    <div class="tha" id="da-tha"><p><strong>Kéo nhiều video vào đây, máy lồng tiếng từng video rồi ghép lại thành một.</strong></p>
+      <p class="nhat">Video tiếng nước ngoài được nghe chép, dịch rồi đọc bằng giọng của bạn. Có sẵn phụ đề thì thả cùng, đặt trùng tên với video.</p>
+      <button id="da-file">Chọn video</button><button id="da-tm">Chọn cả thư mục</button><button id="da-link">Dán link</button></div>
+    <input type="file" id="f-da" multiple accept="video/*,.mkv,.ts,.m2ts,.rmvb,.srt,.vtt,.ass" hidden><input type="file" id="f-da-tm" webkitdirectory hidden>
+    <div class="hang" id="da-cai">
+      <label>Giọng <select id="da-giong"></select></label>
+      <label id="o-da-ch" title="Cách đọc đã lưu trong Phòng thu">Cấu hình <select id="da-ch"></select></label>
+      <label>Tiếng gốc <select id="da-goc"><option value="0">tắt hẳn</option><option value="0.1" selected>còn nghe nhỏ</option><option value="0.25">còn nghe rõ</option></select></label>
+      <label>Bản dịch <select id="da-duyet"><option value="0">đọc luôn</option><option value="1">chờ tôi xem rồi mới đọc</option></select></label>
+      <label>Kết quả <select id="da-ghep"><option value="1">ghép thành một video</option><option value="0">để riêng từng video</option></select></label>
+    </div>
+    <p id="da-dich" hidden>Chưa chọn máy dịch nên chỉ lồng tiếng được video cùng tiếng với giọng. <button id="da-toi-dich" class="nut-nho">Chọn máy dịch</button></p>
+  </section>
+  <p class="nhat" id="da-trong">Dự án này chưa có video nào.</p>
+  <section class="the" id="da-duoi" hidden>
+    <div class="dau"><span id="da-tt" role="status"></span><button id="da-xem" hidden>Xem video</button><button id="da-mo" hidden>Mở thư mục</button><button id="da-dung" hidden>Dừng</button><button id="da-chay" class="chinh">Bắt đầu</button></div>
+    <progress id="da-tien" max="1" hidden></progress><ol id="da-ds"></ol>
+  </section>
 </main>
 
 <main id="caidat" role="tabpanel" aria-labelledby="tab-caidat" hidden>
-  <section class="the" id="cd-mo">
+  <div id="cd-nav" role="tablist" aria-orientation="vertical" aria-label="Cài đặt">
+    <button role="tab" id="cdt-mo" aria-controls="cd-mo">Mô hình và bộ nhớ</button>
+    <button role="tab" id="cdt-tieng" aria-controls="cd-tieng">Ngôn ngữ</button>
+    <button role="tab" id="cdt-dich" aria-controls="cd-dich">Dịch phụ đề</button>
+    <button role="tab" id="cdt-ai" aria-controls="cd-ai">Kết nối AI</button>
+    <button role="tab" id="cdt-api" aria-controls="cd-api">API</button>
+    <button role="tab" id="cdt-pm" aria-controls="cd-pm">Phần mềm</button>
+  </div>
+  <div id="cd-ruot">
+  <section class="the" id="cd-mo" role="tabpanel" aria-labelledby="cdt-mo">
     <h3>Mô hình và bộ nhớ</h3>
     <p class="nhat">Mô hình là “bộ não” dùng để đọc. Máy chỉ nạp khi bạn bấm Đọc, và chỉ nạp một mô hình mỗi lúc. Lần đọc đầu sau khi nạp chờ thêm 10 đến 25 giây.</p>
     <dl><dt>Mô hình</dt><dd>Tiếng Việt, có sẵn. <span id="cd-tt"></span></dd><dt>Tốn bộ nhớ</dt><dd id="cd-vram"></dd><dt>Máy còn trống</dt><dd id="cd-trong">Đang xem...</dd></dl>
@@ -141,7 +160,7 @@
     </div>
     <p class="nhat">Đóng cửa sổ là phần mềm tự tắt và trả lại hết bộ nhớ. Đang đọc dở thì máy hỏi bạn trước.</p>
   </section>
-  <section class="the" id="cd-tieng">
+  <section class="the" id="cd-tieng" role="tabpanel" aria-labelledby="cdt-tieng" hidden>
     <h3>Ngôn ngữ</h3>
     <p class="nhat">Tiếng Việt có sẵn, dùng ngay. Chỉ làm theo phần dưới nếu bạn cần giọng tiếng Trung hoặc tiếng Anh.</p>
     <div id="cd-khac"></div>
@@ -149,7 +168,7 @@
       <li><a class="nut" href="https://huggingface.co/k2-fsa/ZipVoice/resolve/main/zipvoice/model.pt?download=true" rel="noopener">Tải mô hình</a> Một file tên <b>model.pt</b>, khoảng 0,5 GB, nằm trong thư mục Downloads (Tải xuống). Chờ tải xong hẳn.</li>
       <li><div class="tha" id="cd-tha">Kéo file <b>model.pt</b> vừa tải vào đây <button id="cd-chon">Chọn file</button> <span id="cd-chep" role="status"></span></div>
         Phần mềm tự tạo thư mục, tự lấy hai file nhỏ đi kèm (cần mạng) và tự kiểm tra. Xong thì xóa file trong Downloads được.</li>
-      <li>Sang mục Giọng, bấm “Tạo giọng mới” rồi chọn ngôn ngữ. File ghi âm phải nói đúng tiếng đó.</li>
+      <li>Sang mục Tạo giọng, bấm “Tạo giọng từ file” hoặc “từ link” rồi chọn ngôn ngữ. File ghi âm phải nói đúng tiếng đó.</li>
     </ol>
     <p class="nhat">Muốn tự bỏ file bằng tay: bấm “Mở thư mục mô hình”, tạo một thư mục <b>đặt tên gì cũng được</b>, bỏ đủ model.pt, model.json, tokens.txt vào, rồi bấm “Kiểm tra lại”.</p>
     <p class="nhat">Hiện chỉ nhận mô hình ZipVoice bản Trung và Anh. Các mô hình khác trên mạng, kể cả ZipVoice của tiếng khác, bỏ vào chưa chạy được.</p>
@@ -157,10 +176,56 @@
     <input type="file" id="f-mh" multiple accept=".pt,.json,.txt" hidden>
     <div class="hang"><button id="cd-kho">Mở thư mục mô hình</button><button id="cd-kiem">Kiểm tra lại</button></div>
   </section>
-  <section class="the"><h3>Phần mềm</h3>
+  <section class="the" id="cd-dich" role="tabpanel" aria-labelledby="cdt-dich" hidden>
+    <h3>Dịch phụ đề</h3>
+    <p>Phụ đề hay bài viết khác tiếng với giọng thì máy dịch trước rồi mới đọc. Chọn một máy dịch:</p>
+    <div id="md-may" role="radiogroup" aria-label="Máy dịch"></div>
+    <div id="md-cli" class="o-nhap" hidden><label>Model <input id="md-model-cli" autocomplete="off" spellcheck="false" placeholder="để trống là mặc định"></label></div>
+    <div id="md-api" class="o-nhap" hidden>
+      <label>Nơi cung cấp <select id="md-noi"></select></label>
+      <label id="o-md-url">Địa chỉ API <input id="md-url" autocomplete="off" spellcheck="false"></label>
+      <label>Khóa API <input id="md-khoa" type="password" autocomplete="off" spellcheck="false"></label>
+      <label>Model <input id="md-model" list="md-ds" autocomplete="off" spellcheck="false"><datalist id="md-ds"></datalist></label>
+    </div>
+    <div class="hang"><button id="md-luu" class="chinh">Lưu và dịch thử</button><button id="md-xem" hidden>Xem các model</button><button id="md-xoa" hidden>Xóa khóa</button><span id="md-tt" role="status"></span></div>
+    <p class="nhat">Chữ trong phụ đề được gửi tới máy dịch bạn chọn, âm thanh thì không. Phụ đề có thông tin riêng tư thì nên chọn “đọc nguyên văn”. Câu đã dịch được nhớ lại trên máy này, lần sau không dịch lại.</p>
+  </section>
+  <section class="the" id="cd-ai" role="tabpanel" aria-labelledby="cdt-ai" hidden>
+  <h3>Để AI tự tạo giọng đọc và ghép vào video</h3>
+  <p>Kết nối một lần, sau đó chỉ cần nhắn cho AI, ví dụ:</p>
+  <blockquote>Dùng voice2voice, đọc file kịch bản này rồi lồng tiếng vào D:\Video\ca-mo.mp4, giữ tiếng gốc nhỏ 15%.</blockquote>
+  <div class="hang"><button class="chinh" data-app="claude">Kết nối Claude Code</button><button class="chinh" data-app="codex">Kết nối Codex</button><span id="kn" role="status"></span></div>
+  <h4>Ứng dụng khác (Cursor, Claude Desktop...)</h4>
+  <p>Chép đoạn này vào phần cài đặt MCP của ứng dụng đó:</p>
+  <pre id="ma-mcp">{
+  "mcpServers": {
+    "voice2voice": {
+      "command": "wsl.exe",
+      "args": ["-d", "Ubuntu-24.04", "-u", "root", "--exec", "bash", "/root/giong/mcp.sh"]
+    }
+  }
+}</pre>
+  <button id="chep">Chép</button>
+  </section>
+  <section class="the" id="cd-api" role="tabpanel" aria-labelledby="cdt-api" hidden>
+    <h3>API cho phần mềm khác</h3>
+    <p>Phần mềm nào dùng được giọng đọc của OpenAI thì dùng được giọng của bạn. Chỉ cần đổi địa chỉ API sang địa chỉ này. Chỉ máy này gọi được, không mở ra mạng.</p>
+    <dl><dt>Địa chỉ (base URL)</dt><dd><code id="api-url"></code> <button class="nut-nho" data-chep="api-url">Chép</button></dd>
+      <dt>Khóa API</dt><dd><code id="api-khoa"></code> <button class="nut-nho" data-chep="api-khoa" id="api-chep" hidden>Chép</button> <button class="nut-nho" id="api-tao"></button></dd>
+      <dt>Tên giọng (voice)</dt><dd id="api-giong"></dd></dl>
+    <div class="chon-train"><label>Khi đóng cửa sổ thì <select id="api-luon"><option value="">tắt luôn cả API (nên dùng)</option><option value="1">API vẫn chạy, và tự mở cùng Windows</option></select>
+      <small>Mô hình vẫn tự gỡ khi rảnh, lúc chờ chỉ tốn ít RAM.</small></label></div>
+    <p>Gửi chữ thường thì đọc liền một mạch. Gửi cả nội dung file <b>SRT</b> vào ô <code>input</code> thì máy đọc khớp từng mốc giờ và trả về một file dài bằng phụ đề.</p>
+    <p><b>Dùng với 61s-short-studio:</b> mở Cài đặt (F2), phần Giọng đọc. Dán địa chỉ ở trên, chép một tên giọng vào ô Giọng, chọn cách gửi SRT, rồi bấm Thử giọng.</p>
+    <h4>Mẫu Python</h4><pre id="api-py"></pre><button data-chep="api-py">Chép</button>
+    <h4>Mẫu dòng lệnh</h4><pre id="api-curl"></pre><button data-chep="api-curl">Chép</button>
+    <p class="nhat">Nhận mp3, wav, opus, aac, flac, pcm. Muốn dùng một cấu hình của Phòng thu thì ghi voice là “Tên giọng|Tên cấu hình”. Trang web và Docker phải có khóa mới gọi được.</p>
+  </section>
+  <section class="the" id="cd-pm" role="tabpanel" aria-labelledby="cdt-pm" hidden><h3>Phần mềm</h3>
   <p>Voice2Voice Studio, phiên bản <b id="ban"></b>. Dr. Tran Quoc Hoai. <a href="https://github.com/drquochoai/voice2voice-studio/releases/latest" target="_blank" rel="noopener">Tải bản mới, báo lỗi</a></p>
   <div class="hang"><button id="dong-goi">Đóng gói phần mềm cho người khác</button><button id="tat">Tắt phần mềm</button></div>
   <p class="nhat">Bản đóng gói không kèm giọng hay video của ai.</p></section>
+  </div>
 </main>
 
 <footer id="phat" hidden>
@@ -172,7 +237,43 @@
 <dialog id="hop"><form method="dialog"><p id="hop-chu"></p><input id="hop-o" maxlength="40" autocomplete="off">
   <label id="hop-t" hidden>Ngôn ngữ <select id="hop-tieng"></select></label>
   <div class="hang"><button value="" formnovalidate>Bỏ qua</button><button value="ok" class="chinh" id="hop-ok">Đồng ý</button></div></form></dialog>
+<dialog id="hop-link"><form method="dialog">
+  <h2 id="hl-ten"></h2><p class="nhat">Dán link kênh YouTube, danh sách phát hoặc từng video, mỗi dòng một link. TikTok, Facebook, Vimeo, SoundCloud cũng được. Máy chỉ tải phần tiếng.</p>
+  <label for="hl-link" class="an">Các link</label><textarea id="hl-link" spellcheck="false" placeholder="https://www.youtube.com/@ten-kenh"></textarea>
+  <div class="hang"><button type="button" id="hl-tim" class="chinh">Tìm video</button><span id="hl-tt" role="status"></span></div>
+  <div id="hl-sau" hidden>
+    <div class="hang"><b id="hl-tong"></b><button type="button" id="hl-du" class="nut-nho">Chọn vừa đủ</button><button type="button" id="hl-het" class="nut-nho">Chọn hết</button><button type="button" id="hl-bo" class="nut-nho">Bỏ hết</button></div>
+    <ul id="hl-ds"></ul><p class="nhat">Bỏ các video có nhạc nền, phỏng vấn hoặc nhiều người nói.</p>
+    <label id="o-hl-giong">Tên giọng mới <input id="hl-giong" maxlength="40" autocomplete="off"></label>
+    <label id="o-hl-tieng" hidden>Ngôn ngữ <select id="hl-tieng"></select></label>
+    <label class="o-tich"><input type="checkbox" id="hl-tu" checked> Tải xong thì tự bắt đầu tạo giọng</label>
+    <label class="o-tich"><input type="checkbox" id="hl-dy"> Đây là giọng của tôi, hoặc người nói đã đồng ý cho tạo giọng</label>
+  </div>
+  <div class="hang"><button value="" formnovalidate>Đóng</button><button type="button" id="hl-tai" class="chinh" disabled>Tải về</button></div></form></dialog>
+<dialog id="hop-da-link"><form method="dialog">
+  <h2>Thêm video từ link</h2><p class="nhat">Mỗi dòng một link: từng video, danh sách phát hoặc cả kênh YouTube. TikTok, Facebook, Vimeo cũng được.</p>
+  <label for="dl-link" class="an">Các link</label><textarea id="dl-link" spellcheck="false" placeholder="https://www.youtube.com/watch?v=..."></textarea>
+  <div class="hang"><button type="button" id="dl-tim" class="chinh">Tìm video</button><span id="dl-tt" role="status"></span></div>
+  <div id="dl-sau" hidden>
+    <div class="hang"><b id="dl-tong"></b><button type="button" id="dl-het" class="nut-nho">Chọn hết</button><button type="button" id="dl-bo" class="nut-nho">Bỏ hết</button></div>
+    <ul id="dl-ds"></ul>
+    <label class="o-tich"><input type="checkbox" id="dl-dy"> Đây là video của tôi, hoặc tôi được phép dùng lại</label>
+  </div>
+  <div class="hang"><button value="" formnovalidate>Đóng</button><button type="button" id="dl-them" class="chinh" disabled>Thêm vào dự án</button></div></form></dialog>
+<dialog id="hop-loi"><form method="dialog"><h2 id="dw-ten"></h2><p class="nhat">Sửa câu nào thì máy đọc lại câu đó. Để trống một câu thì không đọc câu đó.</p>
+  <ol id="dw-ds"></ol><p id="dw-tt" class="loi" role="status"></p>
+  <div class="hang"><button value="" formnovalidate>Đóng</button><button type="button" id="dw-duyet" class="chinh">Lưu</button></div></form></dialog>
+<dialog id="hop-sua"><form method="dialog">
+  <h2>Sửa giọng</h2><p id="hs-tt" role="status"></p>
+  <label>Tên giọng<input id="hs-ten" maxlength="40" autocomplete="off"></label>
+  <label>Ghi chú<textarea id="hs-ghi" maxlength="2000" placeholder="Ví dụ: thu bằng micro nào, dùng cho kênh nào"></textarea></label>
+  <label id="o-hs-tieng">Ngôn ngữ<select id="hs-tieng"></select><small>Đổi ngôn ngữ thì máy phải nghe lại các file.</small></label>
+  <label id="o-hs-buoc">Train kỹ tới đâu<select id="hs-buoc"></select></label>
+  <div class="o-sua" id="o-hs-lai"><button type="button" id="hs-lai">Làm lại từ khâu chọn file</button><small>Để thêm bớt file hoặc đổi số phút giọng. Phần train dở phải làm lại.</small></div>
+  <div class="o-sua" id="o-hs-moi"><button type="button" id="hs-moi">Tạo bản mới từ giọng này</button><small>Dùng lại các file ghi âm, cho thêm bớt file và đổi mức train. Giọng đang có vẫn giữ nguyên.</small></div>
+  <div class="o-sua" id="o-hs-xoa"><button type="button" id="hs-xoa">Xóa giọng</button><small>Chuyển vào thư mục DA_XOA, lấy lại được.</small></div>
+  <div class="hang"><button value="" formnovalidate>Đóng</button><button type="button" id="hs-luu" class="chinh">Lưu</button></div></form></dialog>
 <dialog id="hop-tat"><form method="dialog"><p id="ht-chu"></p>
   <div class="cot"><button value="xong" class="chinh">Chạy cho xong rồi tắt</button><button value="ngay">Dừng và tắt ngay, lần sau tiếp tục</button><button value="">Không tắt nữa</button></div></form></dialog>
-<script src="giao_dien.js"></script><script src="phu_de.js"></script><script src="phong_thu.js"></script><script src="cai_dat.js"></script>
+<script src="giao_dien.js"></script><script src="phu_de.js"></script><script src="phong_thu.js"></script><script src="cai_dat.js"></script><script src="ket_noi.js"></script><script src="link.js"></script><script src="du_an.js"></script><script src="sua_giong.js"></script>
 </body></html>

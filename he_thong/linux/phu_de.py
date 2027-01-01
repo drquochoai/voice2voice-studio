@@ -153,12 +153,17 @@ def doc(b, ten, fps=23.976):
     return kq
 
 
-def gom(ds, toi_da=220):
-    """Phụ đề hay cắt một câu thành 2-3 khung. Nối lại để đọc liền hơi: khung trước chưa hết câu và khung sau tới ngay."""
+def la_phu_de(chu):
+    """Chữ gửi tới có phải nội dung file srt/vtt không: có dòng giờ kiểu 00:00:01,000 --> 00:00:02,000."""
+    return any(MUI_TEN.match(d.strip()) for d in chu.splitlines() if "->" in d)
+
+
+def gom(ds, toi_da=220, het_cau=".?!…:\"”。？！"):
+    """Phụ đề hay cắt một câu thành 2-3 khung. Nối lại để đọc liền hơi: khung trước chưa hết câu (không kết thúc bằng dấu trong het_cau) và khung sau tới ngay."""
     ra = []
     for a, e, c in ds:
-        if ra and a - ra[-1]["end"] < 0.35 and ra[-1]["text"][-1:] not in ".?!…:\"”" and len(ra[-1]["text"]) + len(c) < toi_da and e - ra[-1]["start"] < 10:
-            ra[-1]["text"] += " " + c; ra[-1]["end"] = max(e, ra[-1]["end"])
+        if ra and a - ra[-1]["end"] < 0.35 and ra[-1]["text"][-1:] not in het_cau and len(ra[-1]["text"]) + len(c) < toi_da and e - ra[-1]["start"] < 10:
+            ra[-1]["text"] += " " + c; ra[-1]["gop"] = True; ra[-1]["end"] = max(e, ra[-1]["end"])
         else:
             ra.append(dict(start=round(a, 3), end=e, text=c))
     for x in ra:

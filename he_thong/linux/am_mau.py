@@ -394,6 +394,8 @@ def P_chinh(ds, am):
 
 
 if __name__ == "__main__":      # python am_mau.py <file wav>: chép lời, in ra [(bắt đầu, kết thúc, chữ)]
-    from faster_whisper import WhisperModel
-    m = WhisperModel("large-v3", device="cpu", compute_type="int8", cpu_threads=12)
-    print(json.dumps([(t.start, t.end, t.word) for s in m.transcribe(sys.argv[1], language=(sys.argv[2:] or ["vi"])[0], word_timestamps=True, vad_filter=True)[0] for t in s.words or []]))
+    that, sys.stdout = sys.stdout, sys.stderr       # chữ do thư viện in ra không được lẫn vào kết quả
+    import nghe_gpu
+    from faster_whisper import BatchedInferencePipeline
+    m, lo, _ = nghe_gpu.mo_tot()
+    print(json.dumps([(t.start, t.end, t.word) for s in BatchedInferencePipeline(m).transcribe(sys.argv[1], language=(sys.argv[2:] or ["vi"])[0], word_timestamps=True, batch_size=lo)[0] for t in s.words or []]), file=that)

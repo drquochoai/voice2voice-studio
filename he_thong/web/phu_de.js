@@ -18,9 +18,9 @@ const themPD = lam(async ds => {
   if (PD.dangGui) throw new Error("Đang nhận các file trước, chờ chút rồi thả tiếp.");
   ds = ds.filter(f => DUOI_PD.test(f.name) && !/\(khớp giọng\)\.srt$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, "vi", { numeric: true }));
   if (!ds.length) throw new Error("Không thấy file phụ đề nào. Nhận các đuôi .srt .vtt .ass .ssa .sub .sbv .lrc .smi .ttml .dfxp");
-  if (!gPD()) throw new Error("Chưa có giọng nào sẵn sàng. Hãy tạo giọng trước ở mục Giọng.");
+  if (!gPD()) throw new Error("Chưa có giọng nào sẵn sàng. Hãy tạo giọng trước ở mục Tạo giọng.");
   const d = new Date(), n2 = x => String(x).padStart(2, "0"), loi = [];
-  const q = new URLSearchParams({ giong: $("pd-giong").value, cau_hinh: $("pd-ch").value, toc_do: $("pd-td").value, kieu: $("pd-kieu").value, nhanh: $("pd-nhanh").value, lo: `${n2(d.getDate())}-${n2(d.getMonth() + 1)} ${n2(d.getHours())}h${n2(d.getMinutes())}` });
+  const q = new URLSearchParams({ giong: $("pd-giong").value, cau_hinh: $("pd-ch").value, toc_do: $("pd-td").value, kieu: $("pd-kieu").value, nhanh: $("pd-nhanh").value, dich: $("pd-dich").value, lo: `${n2(d.getDate())}-${n2(d.getMonth() + 1)} ${n2(d.getHours())}h${n2(d.getMinutes())}` });
   try {
     for (const [i, f] of ds.entries()) {
       PD.dangGui = `Đang nhận file ${i + 1}/${ds.length}`; $("pd-tt").textContent = PD.dangGui;
@@ -34,7 +34,7 @@ const themPD = lam(async ds => {
 const dangPD = x => x.trang_thai === "cho" || x.trang_thai === "dang_doc";
 function dongPD(x) {
   const d = x.trang_thai === "dang_doc", nut = (t, f) => h("button", { textContent: t, ariaLabel: `${t} ${x.ten}`, onclick: lam(f) });
-  const chu = { cho: (x.chuan_bi != null ? `Đang chuẩn bị chữ${x.chuan_bi ? ` ${x.chuan_bi}` : ""}` : "Đang chờ") + (x.n ? `, ${x.n} câu` : ""), dang_doc: x.ghep ? "Đang ghép thành file..." : `Đang đọc ${x.xong || 0}/${x.n || "?"} câu`, dung: "Đã dừng", loi: x.loi, xong: `${phut(x.dai || 0)}, ${x.n} câu${x.luu_y ? `, ${x.luu_y} chỗ trễ hơn phụ đề` : ""}` }[x.trang_thai];
+  const chu = { cho: x.dich ? `Đang dịch ${x.dich[0]}/${x.dich[1]} câu` : (x.chuan_bi != null ? `Đang chuẩn bị chữ${x.chuan_bi ? ` ${x.chuan_bi}` : ""}` : "Đang chờ") + (x.n ? `, ${x.n} câu` : ""), dang_doc: x.ghep ? "Đang ghép thành file..." : `Đang đọc ${x.xong || 0}/${x.n || "?"} câu`, dung: "Đã dừng", loi: x.loi, xong: `${phut(x.dai || 0)}, ${x.n} câu${x.luu_y ? `, ${x.luu_y} chỗ trễ hơn phụ đề` : ""}` }[x.trang_thai];
   return h("div", { className: "dong-pd" }, h("div", { className: "ten" }, x.ten, h("small", { className: x.trang_thai === "loi" ? "loi" : "", textContent: chu })),
     d ? h("progress", { max: 1, value: x.n ? (x.xong || 0) / x.n : 0 }) : null,
     x.trang_thai === "xong" ? nutNghe("pd " + x.ma, x.ten, `/api/viec/${x.ma}/file/mp3?v=${x.luc}`) : null,
@@ -76,10 +76,11 @@ function veChonPD() {
   $("o-pd-giong").hidden = ds.length < 2; const g = gPD(); $("o-pd-ch").hidden = !g?.cau_hinh.length; if (g) dienCH($("pd-ch"), g, PD.ch || g.ch_mac_dinh);
   $("o-pd-nhanh").hidden = $("pd-kieu").value === "lien";
   const bat = TT.goc + "\\DOC_PHU_DE.bat", p = [`${bat.includes(" ") ? `"${bat}"` : bat} "D:\\Phu de"`, `-Giong "${s.value}"`]; if (g?.cau_hinh.length) p.push(`-CauHinh "${$("pd-ch").value}"`);
-  if ($("pd-td").value !== "1") p.push(`-TocDo ${$("pd-td").value}`); if ($("pd-kieu").value === "lien") p.push("-DocLien"); else p.push(`-Nhanh ${$("pd-nhanh").value}`);
+  if ($("pd-td").value !== "1") p.push(`-TocDo ${$("pd-td").value}`); if ($("pd-kieu").value === "lien") p.push("-DocLien"); else p.push(`-Nhanh ${$("pd-nhanh").value}`); if ($("pd-dich").value) p.push("-KhongDich");
+  $("pd-may-dich").textContent = TT.may_dich ? `Phụ đề khác tiếng với giọng thì ${TT.may_dich} dịch trước rồi mới đọc.` : "Phụ đề tiếng nước ngoài: chọn máy dịch ở Cài đặt, mục Dịch phụ đề, rồi thả vào đây là được.";
   p.push(`-Ra "D:\\Am thanh"`); $("pd-lenh").textContent = p.join(" ");
 }
-for (const [id, k] of [["pd-td", "pdTd"], ["pd-kieu", "pdKieu"], ["pd-nhanh", "pdNhanh"]]) { if (localStorage[k]) $(id).value = localStorage[k]; $(id).onchange = () => { localStorage[k] = $(id).value; veChonPD(); }; }
+for (const [id, k] of [["pd-td", "pdTd"], ["pd-kieu", "pdKieu"], ["pd-nhanh", "pdNhanh"], ["pd-dich", "pdDich"]]) { if (localStorage[k]) $(id).value = localStorage[k]; $(id).onchange = () => { localStorage[k] = $(id).value; veChonPD(); }; }
 $("pd-ch").onchange = () => { PD.ch = $("pd-ch").value; veChonPD(); }; $("pd-giong").onchange = () => { PD.ch = ""; veChonPD(); };
 document.addEventListener("tt", lam(async () => { veChonPD(); if (!$("phude").hidden && !PD.dangGui) await napPD(); }));
 document.addEventListener("sang", e => { if (e.detail === "phude" && TT) lam(napPD)(); });

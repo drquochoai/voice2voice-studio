@@ -9,7 +9,7 @@ const CAN = [
   ["Giọng", true, [
     ["am", "cao_do", "Cao độ", "nửa cung", .1, "Cao hơn hoặc trầm hơn, tốc độ giữ nguyên."],
     ["am", "day", "Độ dày giọng", "nửa cung", .1, "Âm: giọng dày, to người. Dương: giọng mảnh. Cao độ không đổi."],
-    ["model", "toc_do", "Tốc độ nói", "lần", .01, "Nhân với nút Chậm, Vừa, Nhanh ở mục Đọc."],
+    ["model", "toc_do", "Tốc độ nói", "lần", .01, "Nhân với nút Chậm, Vừa, Nhanh ở tab Đọc."],
     ["model", "nghi_cau", "Nghỉ sau câu", "giây", .01], ["model", "nghi_doan", "Nghỉ khi xuống dòng", "giây", .05]]],
   ["Màu âm", true, [
     ["am", "eq"],
@@ -87,7 +87,7 @@ function veMot(nhom, k, ten, dv, buoc, giai) {
 function veChon(nhom, k, ten, dv, _, giai) {
   let ds;
   if (k === "tan_so") ds = [24000, 44100, 48000].map(x => [x, `${x.toLocaleString("vi")} Hz`]);
-  if (k === "moc") ds = [["", "Theo mục Giọng"], ...PT.d.moc.map(m => [String(m), "Bản " + m])];
+  if (k === "moc") ds = [["", "Theo mục Tạo giọng"], ...PT.d.moc.map(m => [String(m), "Bản " + m])];
   if (k === "mau") ds = [["", "Câu mẫu ban đầu của giọng"], ...PT.d.mau.flatMap(m => (m.ung_vien || []).map((u, i) => [u.ma, `${m.ten}, đoạn ${i + 1}: ${u.chu.slice(0, 50)}`]))];
   const v = PT.ch[nhom][k]; if (!ds.some(x => x[0] === v)) ds.push([v, k === "mau" ? "Câu mẫu đi kèm cấu hình" : String(v)]);
   const s = h("select", { id: `c-${k}` }, ...ds.map(([a, b]) => h("option", { value: a, textContent: b }))); s.value = v;
@@ -187,7 +187,7 @@ function vePho(a, b) {
   const g = s("svg", { viewBox: `0 0 ${R} ${C}`, role: "img", "aria-label": "Phổ âm: độ mạnh của từng dải tần số, so âm mẫu với giọng đang chỉnh" });
   for (const v of [15, 0, -15, -30, -45]) g.append(s("line", { x1: L, x2: R - 8, y1: y(v), y2: y(v), class: "luoi" }), s("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, v));
   for (const d of [100, 200, 500, 1000, 2000, 5000, 10000]) g.append(s("text", { x: x(3 * Math.log2(d / 80)), y: C - 10, "text-anchor": "middle" }, d < 1000 ? d : d / 1000 + "k"));
-  const ve = (p, m) => p && g.append(s("path", { d: p.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(""), style: `stroke:var(${m})` })); ve(a, "--mau1"); ve(b, "--mau2");
+  const ve = (p, m) => { if (!p) return; const e = s("path", { d: p.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("") }); e.style.stroke = `var(${m})`; g.append(e); };      /* không đặt qua thuộc tính style: CSP chặn */ ve(a, "--mau1"); ve(b, "--mau2");
   const vach = s("line", { y1: T, y2: H, class: "luoi", visibility: "hidden" }), nhan = h("div", { className: "nhan", hidden: true }); g.append(vach);
   g.onpointermove = e => { const r = g.getBoundingClientRect(), i = Math.max(0, Math.min(D.length - 1, Math.round(((e.clientX - r.left) / r.width * R - L) / (x(1) - x(0))))); vach.setAttribute("x1", x(i)); vach.setAttribute("x2", x(i)); vach.setAttribute("visibility", "visible");
     const d = (p, m, t) => { if (!p) return null; const k = h("i"); k.style.setProperty("--m", `var(${m})`); return h("div", {}, k, h("b", { textContent: so1(p[i]) + " dB" }), t); };
@@ -210,7 +210,7 @@ async function vaoPT() {
   if ($("phong").hidden || dangMo || !TT) return;
   const ds = TT.giong.filter(g => g.san_sang).map(g => g.ten), s = $("pt-giong"); $("o-pt-giong").hidden = ds.length < 2;
   if (s.dataset.k !== ds.join("|")) { s.dataset.k = ds.join("|"); s.replaceChildren(...ds.map(x => h("option", { value: x, textContent: x }))); if (PT.giong) s.value = PT.giong; }
-  $("pt-luoi").hidden = $("pt-thanh").hidden = !ds.length; if (!ds.length) { bao("Chưa có giọng nào sẵn sàng. Hãy tạo giọng trước ở mục Giọng."); return; }
+  $("pt-luoi").hidden = $("pt-thanh").hidden = !ds.length; if (!ds.length) { bao("Chưa có giọng nào sẵn sàng. Hãy tạo giọng trước ở mục Tạo giọng."); return; }
   dangMo = true;
   try {
     if (!PT.d) { const g = ds.includes($("chon-giong").value) ? $("chon-giong").value : ds[0]; s.value = g; await moPT(g); }

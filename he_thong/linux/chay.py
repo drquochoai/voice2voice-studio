@@ -1,4 +1,4 @@
-"""Chạy một module zipvoice với 6 bản vá: python chay.py <module> [tham số...]
+"""Chạy một module zipvoice với các bản vá: python chay.py <module> [tham số...]
 1. Đọc/ghi âm thanh bằng soundfile (torchaudio mới đòi thêm torchcodec).
 2. Thay phần của k2 (k2 chỉ có bản GPU cho NVIDIA) bằng PyTorch thuần, giữ dropout khi train.
 """
@@ -68,6 +68,8 @@ if __name__ == "__main__":
     module = sys.argv[1]
     sys.argv = sys.argv[1:]
     if module.endswith("train_zipvoice"):
-        import luu_tung_phan
+        import luu_tung_phan, phep_nhanh
         luu_tung_phan.va()
+        if phep_nhanh.mo():
+            phep_nhanh.va(S)
     runpy.run_module(module, run_name="__main__", alter_sys=True)
